@@ -20,7 +20,21 @@ permissions:
   contents: write
 
 jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Public/private boundary check
+        run: ./scripts/release-hygiene.sh
+
+      - name: Secret scan (working tree)
+        run: ./scripts/secret-scan.sh --tree
+
   release:
+    needs: hygiene
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

@@ -529,7 +529,8 @@ INI
             # secrets (client_secret is only returned once, at creation).
             WOODPECKER_AGENT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
             WOODPECKER_GRPC_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
-            OAUTH_JSON="$(curl -sf -m 10 -u "${MILADY_ADMIN_ID:-milady}:${MILADY_ADMIN_PASSWORD:-milady}" -X POST \
+            FORGE_ADMIN_AUTH="${MILADY_ADMIN_ID:-milady}:${MILADY_ADMIN_PASSWORD:-milady}"
+            OAUTH_JSON="$(curl -sf -m 10 -u "$FORGE_ADMIN_AUTH" -X POST \
                 http://localhost:3000/api/v1/user/applications/oauth2 \
                 -H "Content-Type: application/json" \
                 -d '{"name":"woodpecker","redirect_uris":["http://localhost:8000/authorize"],"confidential_client":true}')"

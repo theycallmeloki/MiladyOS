@@ -151,3 +151,8 @@ data/autoresearch/
 /SOUL.md
 /IDENTITY.md
 /USER.md
+
+# Private key material: node keys are provisioned per machine, never published.
+# The matching certificates may be public; the private key is not.
+*.key
+!.key.example

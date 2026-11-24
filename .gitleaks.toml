@@ -1,0 +1,37 @@
+title = "Public platform secret scan"
+
+# The default gitleaks ruleset already covers cloud keys, GitHub tokens,
+# private-key blocks, and the common provider formats. The custom rules below
+# cover platform-specific key material and are the rules a new leak must not
+# pass. Keep this file fork-safe: no repository secrets, no remote includes.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "nebula-x25519-private-key"
+description = "Nebula X25519 node private key"
+regex = '''-----BEGIN NEBULA X25519 PRIVATE KEY-----'''
+keywords = ["NEBULA X25519 PRIVATE KEY"]
+tags = ["key", "nebula"]
+
+[[rules]]
+id = "clive-private-registry"
+description = "Clive private domain or registry reference"
+regex = '''(?i)(registry\.clive\.technology|[a-z0-9.-]*clivetech[a-z0-9./-]*)'''
+keywords = ["clive.technology", "clivetech"]
+tags = ["clive", "boundary"]
+
+[[allowlists]]
+description = "SealedSecret ciphertext is encrypted; it is deployment state, not plaintext key material."
+paths = [
+  '''deploy/.*-sealed\.ya?ml''',
+  '''deploy/vault-config/vault-keys-sealed\.yaml''',
+]
+
+[[allowlists]]
+description = "Policy and enforcement files describe these patterns by design."
+paths = [
+  '''scripts/release-hygiene\.sh''',
+  '''\.gitleaks\.toml''',
+]

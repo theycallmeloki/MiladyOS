@@ -509,10 +509,10 @@ EOF
 # CLI for the sandman control plane. Fleet verbs (nodes/status/stats/dashboard)
 # and `sandman run <node>` auto-discover peers via mDNS (one daemon per LAN);
 # the data-plane verbs (repo/pipeline/job) target $SANDMAN_ADDR with no mDNS
-# fallback in the client, so the LAN daemon is baked in as an overridable
-# default (-e SANDMAN_ADDR=... at runtime, or -addr per command).
+# fallback in the client. The public image deliberately has no baked-in
+# default: pass -e SANDMAN_ADDR=host:port at runtime, or --addr per command,
+# so an image built from this repo never ships a private deployment address.
 # Pinned release binary: the repo requires go 1.26.5, newer than the Go here.
-ENV SANDMAN_ADDR=192.168.1.15:4242
 RUN set -e; \
     curl -fsSL -o /tmp/sandman-linux-amd64 "https://github.com/theycallmeloki/sandman/releases/download/v${SANDMAN_VERSION}/sandman-linux-amd64" && \
     curl -fsSL -o /tmp/sandman.sha256 "https://github.com/theycallmeloki/sandman/releases/download/v${SANDMAN_VERSION}/sandman-linux-amd64.sha256" && \

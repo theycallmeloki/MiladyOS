@@ -1,0 +1,19 @@
+# Pre-existing boundary findings accepted as release residuals.
+#
+# Each entry is a tracked path that still contains a forbidden reference and
+# a reason it has not been removed yet. The hygiene gate warns for these
+# paths and fails for any *new* occurrence. This is a debt ledger, not a
+# blanket allowlist: remove a line when the path is migrated or cleaned.
+#
+# Owner action: move operator memory and private-repository references to
+# the private operations repository, and decide whether the public app-of-apps
+# should still deploy the private application.
+
+TOOLS.md                                             # operator runbook notes; migrate to private ops repo
+deploy/argocd-apps/apps/websites-private.yaml        # public app-of-apps points at a private repo; owner decision
+woodpecker/build-bus.yml                             # reference pipeline promotes to a private repo; owner decision
+memory/2026-09-01.md                                 # operator memory; migrate to private ops repo
+memory/2026-09-02.md                                 # operator memory; migrate to private ops repo
+memory/2026-09-03.md                                 # operator memory; migrate to private ops repo
+memory/2026-09-04.md                                 # operator memory; migrate to private ops repo
+memory/2026-09-10.md                                 # operator memory; migrate to private ops repo

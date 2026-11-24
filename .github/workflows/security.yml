@@ -1,0 +1,76 @@
+# Secret scanning and public/private boundary enforcement.
+#
+# Runs on every change to the main branch and every pull request, and can be
+# dispatched manually. Both jobs are fork-safe: they use only the public
+# GitHub release of the pinned scanner and never read a repository secret or
+# a private repository. See docs/security/public-private-boundary.md.
+
+name: Security
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the changed-commit range needs its base
+
+      - name: Scan the working tree
+        run: ./scripts/secret-scan.sh --tree
+
+      - name: Select the commit range to scan
+        id: range
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          range=""
+          case "$EVENT_NAME" in
+            pull_request)
+              [ -n "$BASE_SHA" ] && range="${BASE_SHA}..${HEAD_SHA}"
+              ;;
+            push)
+              # A new branch has an all-zero before SHA; the tree scan above
+              # already covers it, so only scan a real pushed range.
+              case "$BEFORE_SHA" in
+                ""|0000000000000000000000000000000000000000) ;;
+                *) range="${BEFORE_SHA}..${HEAD_SHA}" ;;
+              esac
+              ;;
+          esac
+          echo "range=${range}" >> "$GITHUB_OUTPUT"
+          echo "scan range: ${range:-<working tree only>}"
+
+      - name: Scan new commits
+        if: steps.range.outputs.range != ''
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: ./scripts/secret-scan.sh --range "$RANGE"
+
+  release-hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check the public/private boundary
+        run: ./scripts/release-hygiene.sh

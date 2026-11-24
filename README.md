@@ -21,6 +21,16 @@ The client is able to download runners, greet milady neibours, create decentrali
 
 Find more information about the "principle of least privilege" on wikipedia: https://en.wikipedia.org/wiki/Principle_of_least_privilege
 
+## Public platform, private deployments
+
+MiladyOS is a generic public starter kit. Anyone may fork it and run their own
+fleet. Private business logic, credentials, customer or supplier records,
+program economics, and a private deployment's endpoints and topology do not
+belong in this repository. See
+[docs/security/public-private-boundary.md](docs/security/public-private-boundary.md)
+for the boundary rule, the review requirement, the release checklist, and the
+procedure for handling leaked material.
+
 ## Instructions to Run: 
 You should have [Nvidia drivers](https://www.nvidia.com/download/index.aspx) installed and [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) configured, post which it's recommended to reboot once prior to running this. 
 
