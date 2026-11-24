@@ -32,6 +32,18 @@ Concretely:
 references/examples, not credentials. A commented-out example is still a
 public artifact: never paste a real value into a comment.
 
+## Scope and known residuals
+
+This change secures the dashboard path (Grafana and the MiladyOS web
+dashboard) and defines the reference model for LiteLLM and OMP. It is not a
+declaration that every historical manifest in the repository already complies.
+Pre-existing dev-only literals outside the dashboard path (for example the ax
+development PostgreSQL Secret in `deploy/ax/ax-system.yaml` and the RustFS
+development keys in `deploy/ate/rustfs.yaml`) remain component-owner debt and
+must be migrated or replaced before those components are treated as production
+services. The automated checker covers the monitoring and dashboard manifests,
+not the whole `deploy/` tree.
+
 ## Current references
 
 | Component | Namespace | Secret reference | Keys | Consumer | Owner of value |
