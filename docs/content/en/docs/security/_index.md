@@ -45,6 +45,23 @@ Change default credentials immediately in production environments.
 
 ## Secrets Management
 
+The repository-wide rule is in
+[`secret-handling.md`](https://github.com/theycallmeloki/MiladyOS/blob/main/docs/security/secret-handling.md):
+public manifests contain Secret **references**, never values. Runtime injection uses
+`valueFrom.secretKeyRef` or `envFrom.secretRef`; plaintext `Secret` objects and
+credentials in Helm values, ConfigMaps, images, or CI logs are forbidden.
+
+### Dashboard and service credentials
+- Grafana admin: `monitoring/grafana-admin` (`admin-user`, `admin-password`)
+- Grafana ingress basic auth: `monitoring/grafana-basic-auth` (`auth` htpasswd)
+- MiladyOS dashboard: `miladyos/miladyos-admin` (`username`, `password`)
+- LiteLLM/OMP: operator-owned Secrets injected as environment variables; never
+  committed in this public repository
+
+Grafana anonymous access is disabled. The operator creation, rotation, and
+verification steps are in
+[`deploy/monitoring/README.md`](https://github.com/theycallmeloki/MiladyOS/blob/main/deploy/monitoring/README.md).
+
 ### HashiCorp Vault Integration
 - **Configuration**: `deploy/vault-config/`
 - Centralized secrets storage
@@ -52,10 +69,8 @@ Change default credentials immediately in production environments.
 - Encrypted communication
 
 ### Vault Setup Files
-- `vault-auth-setup.yaml` - Authentication configuration
 - `vault-unseal-config.yaml` - Vault unsealing process
 - `vault-keys-sealed.yaml` - Encrypted vault keys
-- `mongodb-shell-test.yaml` - Database authentication
 
 ## Network Security
 

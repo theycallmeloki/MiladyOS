@@ -183,7 +183,23 @@ The monitoring stack (Prometheus, Grafana, Alertmanager) is deployed automatical
 ### Access Grafana
 
 Grafana is available via ingress at `grafana.transparentlyrotatableproxy.site`.
-- No login required (anonymous admin access is enabled)
+- Anonymous access is **disabled**.
+- The ingress requires nginx basic auth (`grafana-basic-auth` Secret) and the
+  Grafana login requires the admin account (`grafana-admin` Secret). Neither
+  credential is in this repository.
+- TLS is issued by cert-manager; the certificate secret name follows the
+  current `.site` host.
+- Ingress access logging is enabled for the authenticated path.
+
+Create the two access Secrets with `kubeseal`, then sync the `monitoring` app:
+
+```bash
+# Full procedure, including rotation and verification, is in:
+less deploy/monitoring/README.md
+```
+
+A missing access Secret fails closed (Grafana pod will not start, or the
+ingress returns 503); there is no default password to fall back to.
 
 ### Google Analytics 4
 
@@ -260,8 +276,10 @@ restore it. Changing the replica count requires a `helm upgrade` with these
 values.
 
 ### `monitoring/kube-prometheus-stack-values.yaml`
-- Enables Grafana with anonymous admin access
-- Configures 365-day retention for Prometheus (150Gi storage)
+- Enables Grafana with anonymous access disabled and both login gates active
+- Reads the admin credential from the `grafana-admin` Secret and the nginx
+  basic-auth htpasswd from `grafana-basic-auth`; neither value is committed
+- Configures 365-day retention for Prometheus (20Gi storage)
 - Uses Longhorn for persistent storage
 - Auto-discovers all ServiceMonitors in the cluster
 - Disables etcd/controller-manager/scheduler/kube-proxy metrics (Talos-specific)

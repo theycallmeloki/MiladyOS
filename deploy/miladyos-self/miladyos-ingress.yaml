@@ -6,6 +6,8 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # Keep a per-request audit trail for the authenticated dashboard path.
+    nginx.ingress.kubernetes.io/enable-access-log: "true"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-body-size: "50m"
@@ -23,6 +25,8 @@ spec:
             port:
               number: 8080
   tls:
+  # Secret name follows the current .site host; the old -me-tls name was the
+  # retired domain and no longer matched the certificate the ingress serves.
   - hosts:
     - ci.transparentlyrotatableproxy.site
-    secretName: ci-transparentlyrotatableproxy-me-tls
+    secretName: ci-transparentlyrotatableproxy-site-tls

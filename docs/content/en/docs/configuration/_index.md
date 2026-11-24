@@ -134,7 +134,10 @@ miladyos list-runs [OPTIONS]
 
 ## Runtime Credentials
 
-The container admin credential is `milady` / `milady` by default, overridable via the environment.
+The container admin credential is `milady` / `milady` by default for local
+Docker runs; production Kubernetes manifests override both from the
+`miladyos/miladyos-admin` Secret. Do not rely on the container defaults for a
+network-exposed deployment.
 
 ### Authentication
 
@@ -350,6 +353,13 @@ router_settings:
   timeout: 600           # Request timeout (seconds)
   default_model: "Qwen/QwQ-32B-AWQ"
 ```
+
+The `api_key` values above are public placeholders for local backends. Real
+gateway and provider credentials (`LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY`,
+`GEMINI_API_KEY`, etc.) are never written into this ConfigMap. Inject them at
+runtime from an operator-owned Secret with `envFrom.secretRef` or
+`secretKeyRef`; see
+[`docs/security/secret-handling.md`](https://github.com/theycallmeloki/MiladyOS/blob/main/docs/security/secret-handling.md).
 
 ### vLLM Settings
 
