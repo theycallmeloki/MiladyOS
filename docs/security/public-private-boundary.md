@@ -28,7 +28,13 @@ their product; public forks are allowed and are not a support obligation.
   the generic platform and its trust boundaries.
 - Public keys and certificates that are intentionally published for
   discovery. A private key is never public, even when the matching
-  certificate is.
+  certificate is — except the explicit retained compatibility exception below.
+- **Retained compatibility exception:** `certs/miladyos.key` remains in this
+  public repository by owner decision so existing MiladyOS nodes keep their
+  current node identity. It is known exposed and must be treated as
+  compromised. Do not use it for a new node identity, do not add other private
+  keys, and do not reissue MiladyOS certificates under this exception. The
+  scanner allowlists only this exact path; any other key-shaped file fails.
 - Open-source dependencies, pinned action versions, and public release
   binaries.
 

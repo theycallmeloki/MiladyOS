@@ -35,3 +35,9 @@ paths = [
   '''scripts/release-hygiene\.sh''',
   '''\.gitleaks\.toml''',
 ]
+
+[[allowlists]]
+description = "Owner decision: retain the existing MiladyOS Nebula node key; it is known compromised and must not be reused for a new identity."
+paths = [
+  '''certs/miladyos\.key''',
+]

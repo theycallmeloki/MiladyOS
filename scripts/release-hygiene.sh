@@ -44,6 +44,13 @@ fi
 while IFS= read -r path; do
   [ -n "$path" ] || continue
   case "$path" in
+    # Owner decision: retain the existing Nebula node key in this public
+    # repository so current MiladyOS nodes keep matching their certificates.
+    # It is known compromised; do not use it for a new identity and do not
+    # let it hide any other key material.
+    certs/miladyos.key)
+      warn_msg "retained exposed Nebula private key (owner decision; treat as compromised)"
+      ;;
     *.key|*.pem|*.p12|*.pfx|id_rsa|*/id_rsa|id_ed25519|*/id_ed25519|.env|*/.env|.env.*|*/.env.*|kubeconfig|*/kubeconfig|kubeconfig.*|*/kubeconfig.*)
       fail_msg "tracked credential-shaped file: $path"
       ;;
