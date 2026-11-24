@@ -61,6 +61,10 @@ their product; public forks are allowed and are not a support obligation.
 If a value would only be useful to someone trying to reproduce Clive's
 business or environment, it does not belong here.
 
+Secret references and runtime injection are covered separately in
+[`secret-handling.md`](secret-handling.md). A public manifest may name a
+Secret and its key; it may not contain the value.
+
 ## Where Clive-specific work lives
 
 Clive-specific code, data, deployment values, and strategy stay in Clive's

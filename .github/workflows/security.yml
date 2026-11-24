@@ -1,9 +1,10 @@
 # Secret scanning and public/private boundary enforcement.
 #
 # Runs on every change to the main branch and every pull request, and can be
-# dispatched manually. Both jobs are fork-safe: they use only the public
+# dispatched manually. All jobs are fork-safe: they use only the public
 # GitHub release of the pinned scanner and never read a repository secret or
-# a private repository. See docs/security/public-private-boundary.md.
+# a private repository. See docs/security/public-private-boundary.md and
+# docs/security/secret-handling.md.
 
 name: Security
 
@@ -74,3 +75,13 @@ jobs:
 
       - name: Check the public/private boundary
         run: ./scripts/release-hygiene.sh
+
+  monitoring-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check dashboard auth and Secret references
+        run: ./scripts/check-monitoring-security.sh

@@ -138,10 +138,15 @@ miladyos mcp --transport sse --port 6000 --all-tools
 
 | Service | Username | Password | Notes |
 |---------|----------|----------|-------|
-| Woodpecker | `milady` | `milady` | Web UI at :8000 |
-| Grafana | `adminuser` | `adminpassword` | Monitoring dashboards |
+| Woodpecker | `MILADY_ADMIN_ID` | `MILADY_ADMIN_PASSWORD` | Web UI at :8000 |
+| Grafana | operator-set | operator-set | Login required; reads `monitoring/grafana-admin` |
 
-> **Security Note:** Change these in production! Set `MILADY_ADMIN_ID` and `MILADY_ADMIN_PASSWORD` environment variables.
+> **Security Note:** There is no committed Grafana password. The Kubernetes
+> manifests read the dashboard credentials from operator-owned Secrets
+> (`miladyos-admin`, `grafana-admin`, `grafana-basic-auth`); see
+> [`docs/security/secret-handling.md`](https://github.com/theycallmeloki/MiladyOS/blob/main/docs/security/secret-handling.md).
+> For local Docker runs, set `MILADY_ADMIN_ID` and `MILADY_ADMIN_PASSWORD`
+> explicitly instead of relying on the container defaults.
 
 ---
 

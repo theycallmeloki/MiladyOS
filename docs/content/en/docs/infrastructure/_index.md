@@ -82,8 +82,13 @@ This automatically deploys all applications defined in `deploy/argocd-apps/apps/
 - **Alertmanager** - Alert routing and notification
 
 ### Access Grafana
-- URL: `http://monitoring.miladyos.net` (with ingress)
-- Anonymous admin access enabled by default
+- URL: the host configured under `grafana.ingress.hosts` (HTTPS via ingress)
+- Anonymous access is disabled
+- The ingress requires nginx basic auth and Grafana requires a login
+- Both credentials come from operator-owned Secrets (`grafana-basic-auth`,
+  `grafana-admin`); none are committed to this repository
+- See [`deploy/monitoring/README.md`](https://github.com/theycallmeloki/MiladyOS/blob/main/deploy/monitoring/README.md)
+  for creation, rotation, and access-log verification
 
 ### Specialized Monitoring
 - **SNMP Monitoring** - Network device monitoring

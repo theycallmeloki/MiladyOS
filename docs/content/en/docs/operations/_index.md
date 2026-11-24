@@ -67,13 +67,21 @@ kubectl autoscale deployment miladyos-api --min=2 --max=10 --cpu-percent=70
 - **API Performance** - Request rates and response times
 
 **Access Grafana**
-```bash
-# Port forward to access locally
-kubectl port-forward -n monitoring svc/grafana 3000:80
 
-# Or access via ingress
-open http://monitoring.miladyos.net
+Anonymous access is disabled. The ingress requires nginx basic auth and
+Grafana requires a login; both credentials are operator-owned Secrets
+(`grafana-basic-auth`, `grafana-admin`) and are not in this repository.
+
+```bash
+# Port forward for local verification (still requires the Grafana login)
+kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80
+
+# Or use the HTTPS ingress host configured in the Helm values
+# https://<grafana-host>/
 ```
+
+Creation, rotation, and access-log checks are documented in
+[`deploy/monitoring/README.md`](https://github.com/theycallmeloki/MiladyOS/blob/main/deploy/monitoring/README.md).
 
 ## Backup & Recovery
 

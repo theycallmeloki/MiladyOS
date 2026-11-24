@@ -73,10 +73,21 @@ spec:
         - containerPort: 6080
           name: templeos
         env:
+        # No dashboard credential is stored in this public manifest. The
+        # miladyos-admin Secret is operator-owned and must exist in the
+        # miladyos namespace before this deployment syncs; see
+        # docs/security/secret-handling.md. A missing Secret leaves the pod in
+        # CreateContainerConfigError rather than falling back to a default.
         - name: MILADY_ADMIN_ID
-          value: "admin"
+          valueFrom:
+            secretKeyRef:
+              name: miladyos-admin
+              key: username
         - name: MILADY_ADMIN_PASSWORD
-          value: "password"
+          valueFrom:
+            secretKeyRef:
+              name: miladyos-admin
+              key: password
         - name: KUBERNETES_MODE
           value: "true"
         - name: DISABLE_DOCKER
