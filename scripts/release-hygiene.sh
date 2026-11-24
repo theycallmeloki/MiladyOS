@@ -67,6 +67,9 @@ excluded=(
   ":(exclude)${self}"
   ":(exclude)${gitleaks_config}"
   ":(exclude)${policy}"
+  # Owner decision: this exact key is retained; the file-type check below
+  # warns, and content scanning must not report the same known exception.
+  ":(exclude)certs/miladyos.key"
 )
 
 scan_blocking() {
