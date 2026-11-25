@@ -1,19 +1,62 @@
 # Pre-existing boundary findings accepted as release residuals.
 #
-# Each entry is a tracked path that still contains a forbidden reference and
-# a reason it has not been removed yet. The hygiene gate warns for these
-# paths and fails for any *new* occurrence. This is a debt ledger, not a
-# blanket allowlist: remove a line when the path is migrated or cleaned.
+# One entry per tracked path that still contains a forbidden reference:
 #
-# Owner action: move operator memory and private-repository references to
-# the private operations repository, and decide whether the public app-of-apps
-# should still deploy the private application.
+#   <tracked-path>  # owner: <who> | reason: <why> | exit: <what unblocks removal>
+#
+# The hygiene gate warns for these paths and fails for any *new* occurrence.
+# This is a debt ledger, not a blanket allowlist: remove a line when the path
+# is migrated or cleaned. The gate fails if an entry lacks an owner or a
+# reason, or if the path is no longer tracked, so the ledger cannot silently
+# grow into an exception.
+#
+# Owner decisions recorded 2026-11-25 (public/private boundary cleanup):
+#
+# - Private app-of-apps (`deploy/argocd-apps/apps/websites-private.yaml`):
+#   RETAINED. Removing the Application object would prune the live private
+#   manifests it manages. It is the operator's reference deployment, not part
+#   of the generic platform; a fork must delete this file (and its entry in
+#   the app-of-apps) before enabling ArgoCD. Owner: repository maintainer.
+# - Build bus (`woodpecker/build-bus.yml`, `woodpecker/kaniko-build.yml`,
+#   `woodpecker/scratch-build.yml`, `woodpecker/service.py`): RETAINED. This
+#   is the live cluster-change build bus and its registry defaults; removing
+#   or re-pointing them would break the live build path. Parameterize the
+#   registry/deploy target and move the pipeline config to the private ops
+#   repository before deleting this debt. Owner: build platform operator.
+# - Live ingress/registry values in `deploy/`, `ISO/`, and `woodpecker/`:
+#   RETAINED so an ArgoCD sync or pipeline run does not prune or misroute live
+#   resources. Replace with placeholders only together with a private values
+#   overlay. Owner: repository maintainer (or the named component operator).
+# - Operator memory and runbook notes (`TOOLS.md`, `memory/`): RETAINED until
+#   migrated to the private operations repository. Owner: repository
+#   maintainer.
+#
+# The owner-approved retained Nebula key (`certs/miladyos.key`) is NOT listed
+# here: it is handled by an explicit exact-path warning in
+# scripts/release-hygiene.sh and an exact-path allowlist in .gitleaks.toml.
 
-TOOLS.md                                             # operator runbook notes; migrate to private ops repo
-deploy/argocd-apps/apps/websites-private.yaml        # public app-of-apps points at a private repo; owner decision
-woodpecker/build-bus.yml                             # reference pipeline promotes to a private repo; owner decision
-memory/2026-09-01.md                                 # operator memory; migrate to private ops repo
-memory/2026-09-02.md                                 # operator memory; migrate to private ops repo
-memory/2026-09-03.md                                 # operator memory; migrate to private ops repo
-memory/2026-09-04.md                                 # operator memory; migrate to private ops repo
-memory/2026-09-10.md                                 # operator memory; migrate to private ops repo
+deploy/argocd-apps/apps/websites-private.yaml  # owner: repository maintainer | reason: private app-of-apps retained; removing prunes live private manifests | exit: migrate private apps to a private ArgoCD instance
+deploy/argocd-values.yaml  # owner: repository maintainer | reason: live ArgoCD ingress hostname applied by bootstrap | exit: private values overlay
+deploy/ax/ax-system.yaml  # owner: AX platform operator | reason: live task images pinned to the private registry | exit: publish AX images or move values to a private overlay
+deploy/ax/egress-deepseek-smoke.yaml  # owner: AX platform operator | reason: live NetworkPolicy allowlist for the private LiteLLM host | exit: private values overlay
+deploy/ax/milady-improve.yaml  # owner: AX platform operator | reason: live task image pinned to the private registry | exit: publish AX images or move values to a private overlay
+deploy/ax/sandman-mcp.yaml  # owner: AX platform operator | reason: live task image pinned to the private registry | exit: publish AX images or move values to a private overlay
+deploy/ax/simple-task.yaml  # owner: AX platform operator | reason: live task image pinned to the private registry | exit: publish AX images or move values to a private overlay
+deploy/ha/homeassistant-ingress.yaml  # owner: repository maintainer | reason: live ingress hostname and TLS secret name | exit: private values overlay
+deploy/kaniko/kaniko-hook.yaml  # owner: build platform operator | reason: live hook image and registry environment | exit: private values overlay
+deploy/miladyos-self/miladyos-ingress.yaml  # owner: repository maintainer | reason: live CI ingress hostname and TLS secret | exit: private values overlay
+deploy/monitoring/kube-prometheus-stack-values.yaml  # owner: repository maintainer | reason: live Grafana ingress hostname | exit: private values overlay
+ISO/sandman/publish-images.sh  # owner: build platform operator | reason: live ISO builder registry default | exit: require REGISTRY from the pipeline
+ISO/sandman/run-build.sh  # owner: build platform operator | reason: live ISO builder registry default | exit: require REGISTRY from the pipeline
+ISO/woodpecker/iso-build.yml  # owner: build platform operator | reason: live ISO pipeline image and registry fallback | exit: pipeline variable or private config
+milady_autoresearch.py  # owner: repository maintainer | reason: live Symphony service default URL | exit: require SYMPHONY_URL
+TOOLS.md  # owner: repository maintainer | reason: operator runbook notes | exit: migrate to the private operations repository
+memory/2026-09-01.md  # owner: repository maintainer | reason: operator memory | exit: migrate to the private operations repository
+memory/2026-09-02.md  # owner: repository maintainer | reason: operator memory | exit: migrate to the private operations repository
+memory/2026-09-03.md  # owner: repository maintainer | reason: operator memory | exit: migrate to the private operations repository
+memory/2026-09-04.md  # owner: repository maintainer | reason: operator memory | exit: migrate to the private operations repository
+memory/2026-09-10.md  # owner: repository maintainer | reason: operator memory | exit: migrate to the private operations repository
+woodpecker/build-bus.yml  # owner: build platform operator | reason: live build bus promotes to the private deployment repo | exit: private Woodpecker config
+woodpecker/kaniko-build.yml  # owner: build platform operator | reason: live pipeline image reference | exit: pipeline variable
+woodpecker/scratch-build.yml  # owner: build platform operator | reason: live pipeline registry fallback | exit: pipeline variable
+woodpecker/service.py  # owner: build platform operator | reason: live pipeline generator registry default | exit: require REGISTRY

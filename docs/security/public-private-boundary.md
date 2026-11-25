@@ -122,11 +122,19 @@ Clive's configuration and results stay private.
   range. It fails on a finding and never requires a private repository or a
   repository secret.
 - `scripts/release-hygiene.sh` checks the tracked tree for private key
-  files, forbidden Clive-specific identifiers, private-repository access in
-  the scanner workflow, and the presence of this policy. A pre-existing
-  finding is recorded, with a written reason, in
+  files, forbidden Clive-specific identifiers, the operator's live
+  ingress/registry domain, private-repository access in the scanner
+  workflow, and the presence of this policy. A pre-existing finding is
+  recorded, with an owner and a reason, in
   `scripts/release-hygiene-baseline.txt`; that ledger is debt, not a blanket
-  exception, and any new occurrence fails the gate.
+  exception, and any new occurrence fails the gate. The gate also fails when
+  a ledger entry lacks an owner or reason, or names a path that is no longer
+  tracked.
+- `.gitleaks.toml` carries a rule for the same live domain, so the pinned
+  secret scan also catches it in the working tree and in new commits. Its
+  only path-scoped exception is the exact live reference-deployment wiring
+  recorded in the ledger; the retained Nebula key exception is separate and
+  unchanged.
 - Release jobs (`Release milady binary`, `Build JIT MiladyOS ISO`, and the
   Docker image publish) depend on a `hygiene` job that runs the same two
   scripts. A tag or publish cannot proceed when either check fails.
@@ -163,3 +171,14 @@ not bake Clive cluster values, registry credentials, node inventories, or
 private application manifests into an image, ISO payload, `templates/`
 example, or `deploy/` reference manifest. The `deploy/` tree is a public
 reference deployment; it must stay free of credentials and business data.
+
+The `deploy/` tree is also the operator's live reference deployment: ArgoCD
+and the build pipelines consume some hostnames, registry names, and image
+references directly. Those values are recorded as ledgered debt with an
+owner in `scripts/release-hygiene-baseline.txt` rather than being replaced
+unilaterally, because editing them would prune or misroute live resources.
+Generic documentation uses placeholders (`example.com`, `<registry>`); a
+real deployment supplies its own domain and registry through a private
+values overlay. The private app-of-apps and the build bus are retained by
+owner decision for the same reason; a fork must remove them before enabling
+ArgoCD.
