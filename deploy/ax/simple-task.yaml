@@ -7,7 +7,7 @@
 # in-cluster kaniko Job: a golang stage compiles the binary and a
 # python:3.12-slim stage carries it (see deploy/ate/README.md, "Build the ax
 # images"). A Task image must be digest-pinned; both images are built from ax
-# 2187dd4.
+# tag v0.4.0-rc.1.
 #
 # debug: true serves the guest services so `ax ssh` works.
 apiVersion: ax.io/v1alpha1

@@ -295,7 +295,7 @@ These can be added via the Talos machine config or Image Factory schematic.
 ### Agent Substrate certificate APIs (prerequisite for `ax`)
 
 Agent Substrate's `podcertcontroller` depends on two APIs that are BETA and
-**disabled by default** in Kubernetes v1.35:
+**disabled by default** in Kubernetes v1.35 and v1.36:
 
 - `certificates.k8s.io/v1beta1` `PodCertificateRequest`
 - `certificates.k8s.io/v1beta1` `ClusterTrustBundle`
@@ -339,7 +339,7 @@ kubectl apply -f deploy/ate/namespaces.yaml
 - `ate-system` gets the privileged PSA labels, the same treatment
   `longhorn-system` and `monitoring` already get.
 - `ax-system` deliberately does **not**: it holds only the ax control plane
-  (`ax-server` + `ax-redis`), which runs as ordinary containers with no
+  (`ax-server` + `ax-postgres`), which runs as ordinary containers with no
   hostPath, hostNetwork or extra capabilities. The sandboxes that do need
   privileges run as Substrate actors inside worker pods in `ate-system`.
 
@@ -348,7 +348,8 @@ installer itself and need no PSA labels.
 
 For the full Substrate + ax bring-up — object store, the patches the upstream
 manifests need on a non-GCP cluster, worker pools, and the ax control plane —
-see [`ate/README.md`](ate/README.md).
+see [`ate/README.md`](ate/README.md). For the pre/post-upgrade checks and the
+evidence an upgrade must produce, see [`ax/README.md`](ax/README.md).
 
 ## Troubleshooting
 

@@ -5,8 +5,8 @@
 #   featureGates: ClusterTrustBundle, ClusterTrustBundleProjection, PodCertificateRequest
 #   runtimeConfig: "certificates.k8s.io/v1beta1": "true"
 #
-# All three gates are BETA and disabled-by-default in Kubernetes v1.35.0, so a
-# stock cluster serves only CertificateSigningRequest:
+# All three gates are BETA and disabled-by-default in Kubernetes v1.35 and
+# v1.36, so a stock cluster serves only CertificateSigningRequest:
 #   kubernetes_feature_enabled{name="PodCertificateRequest",stage="BETA"} 0
 #
 # runtime-config is a SEPARATE lever from the gates: without it the apiserver

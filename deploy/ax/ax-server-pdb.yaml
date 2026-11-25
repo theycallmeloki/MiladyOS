@@ -8,6 +8,8 @@ metadata:
   namespace: ax-system
 spec:
   minAvailable: 1
+  # Must match the ax-server Deployment's pod template labels. The previous
+  # selector (`app: ax-server`) matched no pod, so it protected nothing.
   selector:
     matchLabels:
-      app: ax-server
+      app.kubernetes.io/name: ax-server

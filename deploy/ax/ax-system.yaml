@@ -2,7 +2,7 @@
 #
 # Derived from google/ax deploy/ax-server.yaml + deploy/postgres.yaml at
 # v0.4.0-rc.1 with these changes for this cluster:
-#   - image pinned to the digest Docker Buildx pushed to our registry
+#   - image pinned to the digest the in-cluster kaniko Job pushed to our registry
 #   - ax-server flags/env for our object store and Substrate endpoint
 #   - the dev-only PostgreSQL password fixed in a Secret instead of `make
 #     deploy-postgres` generating one

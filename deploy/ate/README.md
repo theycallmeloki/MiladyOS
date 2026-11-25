@@ -9,7 +9,7 @@ Pinned versions:
 | Thing | Revision | Images |
 |---|---|---|
 | Substrate | `v1.0.1` (module `go.ate.dev/substrate`) | upstream release **v1.0.1**, `ghcr.io/agent-substrate/substrate/<component>:v1.0.1` |
-| ax | `v0.4.0-rc.1` | built here with Docker Buildx, `ax-images/ax-server`, `ax-images/ax-task-runner` |
+| ax | tag `v0.4.0-rc.1` | built here with an in-cluster kaniko Job, `ax-images/ax-server`, `ax-images/ax-task-runner` |
 
 Upstream releases images now, so Substrate is **not** built from source. The
 release publishes `ate-idp-server`, `ateapi`, `atecontroller`, `atelet`,
@@ -33,7 +33,7 @@ kubectl apply -f deploy/ate/rustfs.yaml          # S3 store, creates bucket ate-
 kubectl apply -f deploy/ate/otel-collector.yaml  # OTLP sink; GKE's managed endpoint does not exist here
 
 # 2. CRD storage-version migration (only when coming from the v0.2.0 install).
-#    v1.0.0-rc.3 serves ate.dev/v1; the old installs stored ate.dev/v1alpha1, and
+#    v1.0.1 serves ate.dev/v1; the old installs stored ate.dev/v1alpha1, and
 #    the apiserver rejects the new CRDs while status.storedVersions names a
 #    version the new spec dropped. The only custom resources that exist are
 #    reproducible from this repo, so delete them, clear storedVersions, and let
@@ -47,7 +47,7 @@ done
 
 # 3. patch a substrate checkout and build the installer
 git clone https://github.com/agent-substrate/substrate ~/build/substrate
-cd ~/build/substrate && git checkout 0b635b80
+cd ~/build/substrate && git checkout v1.0.1   # tag commit 20778a6d
 git apply ~/repos/MiladyOS/deploy/ate/substrate-bare-cluster.patch
 export PATH=$HOME/.local/go/bin:$PATH        # go 1.27.3
 go build -o bin/ate-setup ./cmd/ate-setup
@@ -84,23 +84,24 @@ kubectl apply -f deploy/ate/authentication-config.yaml
 #     every labelled worker node instead.
 kubectl apply -f deploy/ate/gvisor-userns-runtime.yaml
 
-# 5c. rc.3 enforces authorization. ax creates its own atespaces, so it needs
+# 5c. v1.0.1 enforces authorization. ax creates its own atespaces, so it needs
 #     the global owner role; apply this as the bootstrap owner (ate-client).
 ~/build/substrate/bin/kubectl-ate create access-policy --global \
   -f deploy/ate/ax-access-policy.yaml
 
 # 6. worker images + pool (the installer does neither)
 #    node label: the WorkerPool selector keys on it; atelet itself runs on every
-#    untainted node
+#    untainted node. Name only Ready, schedulable workers that can reach the
+#    registry and the control plane.
 kubectl label node talos-2eq-d5g talos-5oi-fsg talos-e03-w4r talos-of4-m85 \
-  ate.dev/substrate-version=v1.0.0-rc.3 --overwrite
+  ate.dev/substrate-version=v1.0.1 --overwrite
 kubectl apply -f deploy/ate/workerpool.yaml
 
 # 7. ax (see "Build the ax images" below for the image digests)
 kubectl apply -f deploy/ax/ax-system.yaml
 ```
 
-`--snapshot-transfer-gsa-name` / `--gcp-project-id` are dummy values: rc.3 still
+`--snapshot-transfer-gsa-name` / `--gcp-project-id` are dummy values: v1.0.1 still
 requires them off kind (`RequireTransferServiceAccount`), but the object-store
 plugin runs with `ATE_STORAGE_BACKEND=s3`, so the credential exchange and the
 GSA are never used. Passing `--context` keeps `PROJECT_ID` from triggering
@@ -115,17 +116,18 @@ ImagePullBackOff pods pinned to the previous registry digests.
 The host has no docker/podman, so ax's images are built by an in-cluster kaniko
 pod from `Dockerfile.<image>` copies of upstream's Dockerfiles with a golang
 build stage (upstream's copies `bin/linux_<arch>/...`, which no checkout has).
-Context is a `git clone` of google/ax at `2187dd4` into an emptyDir; the derived
-Dockerfile is mounted from a ConfigMap and copied into the context. Kaniko
-pushes to `kaniko-registry.sandman.svc.cluster.local:5000/ax-images/<name>`,
+Context is a `git clone` of google/ax at tag `v0.4.0-rc.1` into an emptyDir;
+the derived Dockerfile is mounted from a ConfigMap and copied into the context.
+Kaniko pushes to `kaniko-registry.sandman.svc.cluster.local:5000/ax-images/<name>`,
 which is the same registry the nodes pull as
 `miladyosregistry.transparentlyrotatableproxy.site`.
 
 After a build, read the digest and pin it in the manifests:
 
 ```bash
+TAG=<tag the kaniko Job pushed>   # manifests pin the digest, not the tag
 curl -sI -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
-  http://192.168.1.202:5000/v2/ax-images/ax-server/manifests/v1.0.0-rc.3 |
+  http://192.168.1.202:5000/v2/ax-images/ax-server/manifests/$TAG |
   tr -d '\r' | grep -i docker-content-digest
 ```
 
@@ -156,7 +158,7 @@ four changes, each load-bearing:
 |---|---|---|
 | `base/kustomization.yaml` | drop `atenet-router-monitoring.yaml` | It is a `monitoring.googleapis.com/v1` PodMonitoring (Google Managed Prometheus CRD) that does not exist here, and it is in the base bundle, so a stock install fails to apply |
 | `atelet.yaml` | drop `--image-credential-provider-config`/`-bin-dir` and their `/home/kubernetes/bin`, `/etc/srv/kubernetes` hostPaths | These are GKE node paths (Talos has neither); without a provider, worker images pull anonymously |
-| `atelet.yaml`, `ate-api-server.yaml` | `objectstore-plugin` initContainer: `ATE_STORAGE_BACKEND: s3` + `AWS_*` pointing at rustfs | rc.3 moved object storage off atelet/ate-api-server onto the sidecar (each exits if `ATE_STORAGE_BACKEND` is set on it). The default is GCS via ADC. Snapshots stay addressed as `gs://<bucket>/<prefix>`; the backend resolves them |
+| `atelet.yaml`, `ate-api-server.yaml` | `objectstore-plugin` initContainer: `ATE_STORAGE_BACKEND: s3` + `AWS_*` pointing at rustfs | since rc.3, object storage moved off atelet/ate-api-server onto the sidecar (each exits if `ATE_STORAGE_BACKEND` is set on it). The default is GCS via ADC. Snapshots stay addressed as `gs://<bucket>/<prefix>`; the backend resolves them |
 | `postgres/postgres.yaml` | storage 500Gi → 20Gi, cpu request 2 → 250m, limit 16 → 2 | The bundled claim is sized for a GKE node; 500Gi cannot bind against a ~240Gi Longhorn node, and a 2-CPU request is half a Talos worker |
 
 The `gs://gvisor/...` asset URLs in `SandboxConfig/gvisor-default` are left
@@ -169,9 +171,11 @@ which reads them anonymously from the public gVisor releases bucket.
   root; worker pods add a dozen capabilities and hostPath-mount `/var/lib/ate`.
   Baseline PodSecurity rejects both. `ax-system` needs no such thing.
 - **Worker pools are yours to create**, not the installer's. `workerImage` is
-  version-pinned to the control plane, so bump it with the release tag. rc.3
-  renamed it `ateworker-gvisor` (older releases: `ateom-gvisor`) and the CR is
-  `ate.dev/v1` with `sandboxClasses` instead of `sandboxClass`.
+  version-pinned to the control plane, so bump it with the release tag. Since
+  rc.3 the image is `ateworker-gvisor` (older releases: `ateom-gvisor`) and the
+  CR is `ate.dev/v1` with `sandboxClasses` instead of `sandboxClass`. The
+  `nodeSelector` in `workerpool.yaml` is `ate.dev/substrate-version: v1.0.1`;
+  label the worker nodes with the same value or no worker pod schedules.
 - **The installer can block on old pods.** It waits for a Deployment rollout to
   finish, and a terminating pod from the previous ReplicaSet counts. Delete any
   old pod pinned to a dead digest before judging a failed rollout: the first
@@ -181,22 +185,26 @@ which reads them anonymously from the public gVisor releases bucket.
   issues, and logs `credential bundle is not issued yet` until the mount
   succeeds. `--rollout-timeout 420s` covers it; the issuance itself takes
   seconds.
-- **rc.3 enforces authorization.** `ate-api-server` checks every call against
-  an embedded OpenFGA model and `ate-client` is the bootstrap owner. Without
-  `ax-access-policy.yaml` ax fails with `lacks "can_create_atespace" on
-  "global:root"`, because ax creates its atespaces and templates itself.
-- **ax here is newer than the pinned Substrate.** rc.3's router Service serves
-  443/8444 only, and its PodCertificateRequest API predates
-  `spec.stubPKCS10Request`; ax `2187dd4` requests that field and port-forwards
-  the router's port 80 for `ax ssh`. Tasks run (`PHASE=Running`, worker IP
-  assigned, real `runsc` sandbox), but `ax ssh` and workspace readiness need a
-  Substrate revision newer than v1.0.0-rc.3 or an ax pinned to it.
+- **v1.0.1 enforces authorization (since rc.3).** `ate-api-server` checks every
+  call against an embedded OpenFGA model and `ate-client` is the bootstrap
+  owner. Without `ax-access-policy.yaml` ax fails with
+  `lacks "can_create_atespace" on "global:root"`, because ax creates its
+  atespaces and templates itself.
+- **ax v0.4.0-rc.1 predates the required Kubernetes API and the router shape.**
+  rc.1 requests `spec.stubPKCS10Request`, which the PodCertificateRequest API
+  only serves from Kubernetes 1.36; on 1.35 it is rejected as an unknown field.
+  It also falls back to `svc/atenet-router:80` for `ax ssh`, and Substrate
+  v1.0.1's router Service exposes 443/8444 only, so that fallback is dead. The
+  fixes — PKIX-based credential requests and removal of the port-80 fallback —
+  are upstream after rc.1 and are **not deployed** here. See
+  [../ax/README.md](../ax/README.md) for the verification runbook and the rc.1
+  workspace-readiness behavior.
 - **Actors have no egress until you grant it.** The egress gateway enforces
   `EgressPolicy`: an actor without a policy cannot reach anything, including a
   model API.
 - **The installer rewrites `ate-api-authentication` when it changes shape.**
-  rc.3 removed the `actorIdentityJWTProvider` key from the schema and
-  regenerates the ConfigMap without `certificateAuthorityFile` /
+  Since rc.3 the installer removes the `actorIdentityJWTProvider` key from the
+  schema and regenerates the ConfigMap without `certificateAuthorityFile` /
   `discoveryTokenFile`, on the assumption that a non-default issuer is
   anonymously discoverable. Talos runs `--anonymous-auth=false`, so the JWKS
   fetch 401s and every client JWT is rejected as `invalid bearer token`.
@@ -228,6 +236,10 @@ they do not replace the Longhorn StorageClass for other PVCs.
 
 ## Verify
 
+The full pre/post-upgrade sequence — kubectl/node readiness, registry
+availability, Substrate v1.0.1 health, and the evidence to capture — is in
+[`deploy/ax/README.md`](../ax/README.md). These are the short form:
+
 ```bash
 # control plane + worker pool
 kubectl -n ate-system get deploy,sts,ds,workerpools
@@ -245,3 +257,7 @@ ax ssh simple-task -- ls -la /workspace
 `uname -r` reporting `4.19.0-gvisor` is the proof that the workload is inside a
 gVisor sandbox rather than the host kernel, and `dmesg` inside the sandbox shows
 gVisor's boot banner.
+
+These commands are the target state, not a report that it currently holds. The
+last recorded cluster state was degraded (see the blocker notes in the runbook),
+so treat every step as unverified until its output is captured.
