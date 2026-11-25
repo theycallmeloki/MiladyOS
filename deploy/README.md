@@ -182,13 +182,14 @@ The monitoring stack (Prometheus, Grafana, Alertmanager) is deployed automatical
 
 ### Access Grafana
 
-Grafana is available via ingress at `grafana.transparentlyrotatableproxy.site`.
+Grafana is available via ingress at `grafana.example.com` (replace
+`example.com` with your own base domain).
 - Anonymous access is **disabled**.
 - The ingress requires nginx basic auth (`grafana-basic-auth` Secret) and the
   Grafana login requires the admin account (`grafana-admin` Secret). Neither
   credential is in this repository.
 - TLS is issued by cert-manager; the certificate secret name follows the
-  current `.site` host.
+  current ingress host.
 - Ingress access logging is enabled for the authenticated path.
 
 Create the two access Secrets with `kubeseal`, then sync the `monitoring` app:
@@ -401,24 +402,17 @@ All ingress resources use the `cert-manager.io/cluster-issuer` annotation to aut
 
 ### Domains
 
-All domains have `@` and `*` A records pointing to the static ISP IP:
-- basedjourney.com
-- generalpurposetransformer.com
-- matrixmilady.com
-- milady.api
-- miladyos.com
-- miladyos.net
-- radbrocorp.com
-- theycallmeloki.site
-- tiniercorp.com
-- transparentlyrotatableproxy.site
+Point your own `@` and `*` A records at the static ingress IP. This public
+reference deployment uses `example.com` as the placeholder base domain; a real
+deployment supplies its own domain through a private values overlay (the live
+hostnames are deliberately not committed here).
 
-Service subdomains use `transparentlyrotatableproxy.site`:
-- `argocd.transparentlyrotatableproxy.site` — ArgoCD
-- `grafana.transparentlyrotatableproxy.site` — Grafana
-- `ha.transparentlyrotatableproxy.site` — Home Assistant
-- `litellm.transparentlyrotatableproxy.site` — LiteLLM Proxy
-- `pachd.transparentlyrotatableproxy.site` — Pachyderm
+Service subdomains:
+- `argocd.example.com` — ArgoCD
+- `grafana.example.com` — Grafana
+- `ha.example.com` — Home Assistant
+- `litellm.example.com` — LiteLLM Proxy
+- `pachd.example.com` — Pachyderm
 
 ## Next Steps
 

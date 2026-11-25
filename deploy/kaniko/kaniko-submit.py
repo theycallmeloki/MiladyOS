@@ -32,7 +32,7 @@ import tempfile
 import time
 import urllib.request
 
-REGISTRY = os.getenv("KANIKO_REGISTRY", "miladyosregistry.transparentlyrotatableproxy.site")
+REGISTRY = os.getenv("KANIKO_REGISTRY", "registry.example")
 NAMESPACE = os.getenv("KANIKO_NAMESPACE", "sandman")
 INLINE_B64_LIMIT = 90000  # stays well under the ~128KB argv ceiling
 

@@ -26,7 +26,7 @@ ingress return 503. Neither case falls back to a default credential.
 
 The ingress also sets `enable-access-log: "true"` and `force-ssl-redirect:
 "true"`. TLS is issued by cert-manager; the `tls.secretName` must be derived
-from the current `.site` host. Do not copy a retired `.me` secret name when
+from the current ingress host. Do not copy a retired host's secret name when
 changing hosts.
 
 ## Required operator-owned Secrets
@@ -136,9 +136,9 @@ Create the Secrets **before** syncing the `monitoring` Argo CD application.
      -o jsonpath='{.spec.tls[0].secretName}{"\n"}'
    ```
 
-6. Keep the retired `grafana-transparentlyrotatableproxy-me-tls` Secret until
-   the new `.site` Certificate is `READY=True`; then delete it with the
-   maintainer's approval.
+6. Keep the retired ingress TLS Secret (named for the previous hostname) until
+   the new Certificate is `READY=True`; then delete it with the maintainer's
+   approval.
 7. Verify the ingress is fail-closed without credentials:
 
    ```bash

@@ -1,8 +1,8 @@
 {
   "name": "kaniko-builder",
-  "description": "kaniko build bus: datum dirs (spec.json + Dockerfile + context) become KanikoBuilds into miladyosregistry",
+  "description": "kaniko build bus: datum dirs (spec.json + Dockerfile + context) become KanikoBuilds into the cluster's registry",
   "transform": {
-    "image": "miladyosregistry.transparentlyrotatableproxy.site/kaniko-builder:3",
+    "image": "registry.example/kaniko-builder:3",
     "cmd": ["/runner.sh"],
     "secrets": [{"name": "kubeconfig", "key": "KUBECONFIG_CONTENT", "envVar": "KUBECONFIG_CONTENT"}]
   },

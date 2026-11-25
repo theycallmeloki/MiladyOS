@@ -236,7 +236,7 @@ docker run --privileged --user root --restart=unless-stopped --net=host \
   run as container pods on k3s (same CRD + metacontroller from
   `deploy/kaniko/`).
 - Registry-skip guard (`registry is the cache`) unchanged: kaniko pushes to
-  `miladyosregistry.transparentlyrotatableproxy.site`, tag exists → skip.
+  the cluster's `<registry>`, tag exists → skip.
 - New `ISO` CI workflow [D12]: on tag, build ISO (dockerized live-build +
   payload embed) → artifact + release; smoke in QEMU.
 

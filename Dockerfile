@@ -465,7 +465,7 @@ RUN ARCH=$(dpkg --print-architecture) && \
 # Configure headscale defaults
 RUN mkdir -p /etc/headscale /var/lib/headscale && \
     cat > /etc/headscale/config.yaml <<'EOF'
-server_url: https://headscale.transparentlyrotatableproxy.me
+server_url: https://headscale.example.com
 listen_addr: 0.0.0.0:8080
 grpc_listen_addr: 0.0.0.0:50443
 

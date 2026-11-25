@@ -96,7 +96,7 @@ envFrom:
 volumes:
   - name: tls
     secret:
-      secretName: grafana-transparentlyrotatableproxy-site-tls
+      secretName: grafana-tls
 ```
 
 Do not use `value:`, `args:`, `command:`, `configMapKeyRef`, or a public

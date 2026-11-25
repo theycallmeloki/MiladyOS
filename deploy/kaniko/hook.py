@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from kubernetes import client as k8s, config
 
-REGISTRY = os.getenv("KANIKO_REGISTRY", "miladyosregistry.transparentlyrotatableproxy.site")
+REGISTRY = os.getenv("KANIKO_REGISTRY", "registry.example")
 NAMESPACE = os.getenv("KANIKO_NAMESPACE", "sandman")
 PORT = int(os.getenv("HOOK_PORT", "8090"))
 

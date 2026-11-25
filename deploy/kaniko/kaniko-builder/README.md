@@ -11,7 +11,8 @@
 > MiladyOS kaniko machinery, not a port template).
 
 Pipeline: datum dirs on the `builds` input repo become KanikoBuilds in the
-miladyos cluster, pushed to `miladyosregistry.transparentlyrotatableproxy.site`.
+cluster, pushed to the cluster's `<registry>` (set `KANIKO_REGISTRY`; the
+reference deployment's registry name is operator values, not public).
 
 Anything with sandman access can trigger a container build and follow it
 end to end (job state, logs, output commits, registry tag):

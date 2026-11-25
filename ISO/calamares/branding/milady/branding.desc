@@ -13,10 +13,10 @@ strings:
     versionedName:       MiladyOS
     shortVersionedName:  MiladyOS
     bootloaderEntryName: MiladyOS
-    productUrl:          https://miladyos.transparentlyrotatableproxy.site/
-    supportUrl:          https://miladyos.transparentlyrotatableproxy.site/
-    knownIssuesUrl:      https://miladyos.transparentlyrotatableproxy.site/
-    releaseNotesUrl:     https://miladyos.transparentlyrotatableproxy.site/
+    productUrl:          https://miladyos.example.com/
+    supportUrl:          https://miladyos.example.com/
+    knownIssuesUrl:      https://miladyos.example.com/
+    releaseNotesUrl:     https://miladyos.example.com/
 sidebar: widget
 navigation: widget
 images:

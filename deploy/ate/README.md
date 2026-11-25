@@ -119,8 +119,8 @@ build stage (upstream's copies `bin/linux_<arch>/...`, which no checkout has).
 Context is a `git clone` of google/ax at tag `v0.4.0-rc.1` into an emptyDir;
 the derived Dockerfile is mounted from a ConfigMap and copied into the context.
 Kaniko pushes to `kaniko-registry.sandman.svc.cluster.local:5000/ax-images/<name>`,
-which is the same registry the nodes pull as
-`miladyosregistry.transparentlyrotatableproxy.site`.
+which is the same registry the nodes pull as the cluster's `<registry>` (the
+reference deployment's registry name is operator values, not public).
 
 After a build, read the digest and pin it in the manifests:
 
