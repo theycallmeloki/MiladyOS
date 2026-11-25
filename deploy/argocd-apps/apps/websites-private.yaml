@@ -10,6 +10,10 @@ spec:
     # This scans deploy/** recursively so new private manifests can be added
     # without changing MiladyOS app-of-apps each time.
     # Credentials managed in ArgoCD: Applications -> websites-private -> Settings -> Git (Repository Settings)
+    # BOUNDARY: retained by owner decision (see
+    # scripts/release-hygiene-baseline.txt). Removing this Application would
+    # prune the live private manifests. A fork must delete this file before
+    # enabling ArgoCD.
     repoURL: https://github.com/theycallmeloki/self-hosted-k8s-private.git
     targetRevision: main
     path: deploy

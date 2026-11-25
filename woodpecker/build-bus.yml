@@ -27,6 +27,11 @@
 #
 # Trigger (deliberate only — nothing auto-runs):
 #   POST /api/repos/{buildbus_repo_id}/pipelines  variables: {...}
+#
+# BOUNDARY: retained by owner decision (see
+# scripts/release-hygiene-baseline.txt). This is the live cluster-change bus;
+# its REGISTRY/DEPLOY_REPO defaults are operator wiring. A fork must replace
+# them before enabling this pipeline.
 
 when:
   - event: manual
