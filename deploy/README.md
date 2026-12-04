@@ -276,6 +276,20 @@ place (they are immutable) and deleting the object just makes the manager
 restore it. Changing the replica count requires a `helm upgrade` with these
 values.
 
+### Optional `longhorn-3` storage class
+
+The default `longhorn` class remains **one replica**. For data whose
+availability justifies the extra capacity, `deploy/miladyos-self/longhorn-3-storageclass.yaml`
+adds an explicit three-replica class:
+
+```yaml
+storageClassName: longhorn-3
+```
+
+This is opt-in per PVC; it does not change the default or existing volumes.
+Three replicas tolerates one node/disk failure with the current three
+schedulable Longhorn nodes, but it is not a backup.
+
 ### `monitoring/kube-prometheus-stack-values.yaml`
 - Enables Grafana with anonymous access disabled and both login gates active
 - Reads the admin credential from the `grafana-admin` Secret and the nginx

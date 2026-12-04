@@ -1,0 +1,28 @@
+# Optional runtime storage profile for data that needs three Longhorn replicas.
+#
+# The default `longhorn` StorageClass intentionally remains at one replica (see
+# deploy/longhorn-values.yaml); use this class explicitly only for data whose
+# availability justifies the extra capacity:
+#
+#   storageClassName: longhorn-3
+#
+# The cluster currently has three schedulable Longhorn nodes. Three replicas
+# tolerates one node/disk failure, but is not a backup; keep off-device backups.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-3
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "3"
+  staleReplicaTimeout: "30"
+  fromBackup: ""
+  fsType: "ext4"
+  dataLocality: "disabled"
+  unmapMarkSnapChainRemoved: "ignored"
+  disableRevisionCounter: "true"
+  dataEngine: "v1"
+  backupTargetName: "default"
