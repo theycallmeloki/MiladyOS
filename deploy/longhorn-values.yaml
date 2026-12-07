@@ -2,10 +2,16 @@
 
 # Default settings
 defaultSettings:
-  # Single replica. After talos-ms4-c7v was delisted only two Longhorn storage
-  # nodes remain, and replica-soft-anti-affinity is disabled, so a 3-replica
-  # volume can never place all its replicas and sits in "degraded" forever.
-  defaultReplicaCount: 1
+  # Three replicas across the four storage nodes (talos-5oi-fsg, talos-e03-w4r,
+  # talos-koo-1jr, talos-of4-m85). Soft anti-affinity allows co-location when
+  # capacity is tight, so all replicas can be placed and the volume reaches
+  # "healthy" instead of sitting degraded forever.
+  defaultReplicaCount: 3
+  replicaSoftAntiAffinity: true
+  replicaAutoBalance: best-effort
+  # Recreate workload pods when their node is gone instead of leaving them
+  # stuck in ContainerCreating against a faulted volume.
+  nodeDownPodDeletionPolicy: delete-deployment-pod
   # Allow generous over-provisioning for flexible storage
   storageOverProvisioningPercentage: 200
   # Only reserve 5% for system (generous allocation)
@@ -24,13 +30,13 @@ storageClass:
   parameters:
     # Overrides defaultSettings.defaultReplicaCount for every PVC bound through
     # this class, so it has to match it or new volumes come back degraded.
-    numberOfReplicas: "1"
+    numberOfReplicas: "3"
     fsType: "ext4"
 
 # Persistence settings
 persistence:
   defaultClass: true
-  defaultClassReplicaCount: 1
+  defaultClassReplicaCount: 3
 
 # UI service configuration
 service:

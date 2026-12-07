@@ -258,17 +258,18 @@ kubectl -n monitoring rollout restart deploy/wiz-exporter
 - Disables authentication features (can be enabled later)
 
 ### `longhorn-values.yaml`
-- Sets single-replica volumes (see the note below)
+- Sets three-replica volumes with soft anti-affinity (see the note below)
 - Configures Longhorn as default storage class
 - Allows 200% over-provisioning for flexibility
 - Schedules on all worker nodes automatically (control-plane nodes excluded via taints)
 
-Replica count is 1 in three places — `defaultSettings.defaultReplicaCount`,
+Replica count is 3 in three places — `defaultSettings.defaultReplicaCount`,
 `storageClass.parameters.numberOfReplicas` and
-`persistence.defaultClassReplicaCount` — and they have to agree. After
-`talos-ms4-c7v` was delisted only two Longhorn storage nodes remain, and
-replica-soft-anti-affinity is disabled, so a 3-replica volume can never place
-all its replicas and every volume sits in `degraded` permanently.
+`persistence.defaultClassReplicaCount` — and they have to agree. There are four
+Longhorn storage nodes (`talos-5oi-fsg`, `talos-e03-w4r`, `talos-koo-1jr`,
+`talos-of4-m85`) and `replica-soft-anti-affinity` is enabled, so all replicas
+can be placed even when capacity is tight. With fewer than three storage nodes
+this must be lowered to two, or volumes stay `degraded` permanently.
 
 Note that `longhorn-manager` owns the default StorageClass and recreates it from
 its own desired state, so a StorageClass's `parameters` cannot be changed in
