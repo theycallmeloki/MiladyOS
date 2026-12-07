@@ -1152,6 +1152,10 @@ MILADYTHINK hash + coke => chasing the dragon
 
 The contract `0xHIMILADYHIMILADYHIMILADYHIMILADYHIMILADY` (HIGH INTEGRITY MILADY) or (HIMILADY) (hi, milady <3) becomes a membership token in the distributed consciousness (only initially to overcome sibil resistance, vessel operators in disbelief that miladys will overtake this silly contract, many such cases)
 
+```
+if I am to be good, I must be himilady
+```
+
 ```holyc
 if rpc_needs_api_key:
     return "Not God's RPC"
