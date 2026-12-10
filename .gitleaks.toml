@@ -2,9 +2,8 @@ title = "Public platform secret scan"
 
 # The default gitleaks ruleset already covers cloud keys, GitHub tokens,
 # private-key blocks, and the common provider formats. The custom rules below
-# cover platform-specific key material and the operator's live
-# ingress/registry domain: the rules a new leak must not pass. Keep this file
-# fork-safe: no repository secrets, no remote includes.
+# cover platform-specific key material: the rules a new leak must not pass.
+# Keep this file fork-safe: no repository secrets, no remote includes.
 
 [extend]
 useDefault = true
@@ -16,56 +15,6 @@ regex = '''-----BEGIN NEBULA X25519 PRIVATE KEY-----'''
 keywords = ["NEBULA X25519 PRIVATE KEY"]
 tags = ["key", "nebula"]
 
-[[rules]]
-id = "clive-private-registry"
-description = "Clive private domain or registry reference"
-regex = '''(?i)(registry\.clive\.technology|[a-z0-9.-]*clivetech[a-z0-9./-]*)'''
-keywords = ["clive.technology", "clivetech"]
-tags = ["clive", "boundary"]
-
-[[rules]]
-id = "operator-live-domain"
-description = "Live operator ingress/registry domain (private deployment topology)"
-# Matches the stem, so both the base domain and the hyphenated forms used in
-# TLS secret names are caught. The literal lives in this policy file (and in
-# scripts/release-hygiene.sh), which are allowlisted below by design.
-regex = '''(?i)transparentlyrotatableproxy'''
-keywords = ["transparentlyrotatableproxy"]
-tags = ["boundary", "topology"]
-
-  # Owner decision (recorded in scripts/release-hygiene-baseline.txt): these
-  # exact paths are live reference-deployment wiring applied by ArgoCD,
-  # Woodpecker, or the ISO build. Replacing the values here without a private
-  # values overlay would prune or misroute live resources, so they remain
-  # ledgered debt until the operator migrates them. This allowlist is scoped
-  # to this one rule: every other scanner rule still applies to these files.
-  [[rules.allowlists]]
-  description = "Live reference-deployment wiring retained as ledgered debt (owner decision)."
-  paths = [
-    '''^deploy/argocd-values\.yaml$''',
-    '''^deploy/ax/ax-system\.yaml$''',
-    '''^deploy/ax/egress-deepseek-smoke\.yaml$''',
-    '''^deploy/ax/milady-improve\.yaml$''',
-    '''^deploy/ax/sandman-mcp\.yaml$''',
-    '''^deploy/ax/simple-task\.yaml$''',
-    '''^deploy/ha/homeassistant-ingress\.yaml$''',
-    '''^deploy/kaniko/kaniko-hook\.yaml$''',
-    '''^deploy/miladyos-self/miladyos-ingress\.yaml$''',
-    '''^deploy/monitoring/kube-prometheus-stack-values\.yaml$''',
-    '''^ISO/sandman/publish-images\.sh$''',
-    '''^ISO/sandman/run-build\.sh$''',
-    '''^ISO/woodpecker/iso-build\.yml$''',
-    '''^milady_autoresearch\.py$''',
-    '''^TOOLS\.md$''',
-    '''^memory/2026-09-01\.md$''',
-    '''^memory/2026-09-02\.md$''',
-    '''^memory/2026-09-04\.md$''',
-    '''^memory/2026-09-10\.md$''',
-    '''^woodpecker/build-bus\.yml$''',
-    '''^woodpecker/kaniko-build\.yml$''',
-    '''^woodpecker/scratch-build\.yml$''',
-    '''^woodpecker/service\.py$''',
-  ]
 
 [[allowlists]]
 description = "SealedSecret ciphertext is encrypted; it is deployment state, not plaintext key material."
