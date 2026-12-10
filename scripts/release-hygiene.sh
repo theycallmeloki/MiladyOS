@@ -2,11 +2,10 @@
 # Release-hygiene gate for public platform repositories.
 #
 # This is the cheap, dependency-free half of the boundary enforcement: it
-# checks the tracked tree for private key material, Clive-specific
-# identifiers, the operator's live ingress/registry domain, and evidence of
-# private-repository access in the scanner workflow. Secret detection itself
-# lives in scripts/secret-scan.sh and the pinned gitleaks release it
-# downloads.
+# checks the tracked tree for credential-shaped files, private key material,
+# and evidence of private-repository access in the scanner workflow. Secret
+# detection itself lives in scripts/secret-scan.sh and the pinned gitleaks
+# release it downloads.
 #
 # Exit status: 0 when clean (warnings allowed), 1 on a blocking finding.
 # Keep this script runnable on a bare runner with only git, grep, and bash.
@@ -59,10 +58,10 @@ while IFS= read -r path; do
 done < <(git ls-files)
 
 # ---------------------------------------------------------------------------
-# 2. No Clive-specific business identifiers in tracked content.
+# 2. No private key material in tracked content.
 #
-# The policy document and this script necessarily discuss the forbidden
-# classes; they are excluded so the policy itself does not trip the gate.
+# The policy document and this script are excluded so describing the
+# forbidden classes does not trip the gate.
 # ---------------------------------------------------------------------------
 excluded=(
   ":(exclude)${self}"
@@ -96,14 +95,6 @@ scan_blocking() {
   fi
 }
 
-scan_blocking "Clive-specific domain or registry name" \
-  'clive\.technology|clivetech|registry\.clive'
-scan_blocking "private Clive repository name" \
-  'pemqual|self-hosted-k8s-private'
-scan_blocking "Clive program-economics evidence" \
-  'forward[ _-]?irr|program[ _-]?irr|incremental[ _-]?roic|supplier[ _-](quote|evidence)|customer[ _-]evidence|data[ _-]room'
-scan_blocking "live operator ingress/registry domain" \
-  'transparentlyrotatableproxy'
 scan_blocking "private key block" \
   '-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----'
 

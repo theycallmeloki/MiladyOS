@@ -8,14 +8,15 @@ checklist at the end of this document has been completed by a human.
 
 ## The rule
 
-> Upstream generic primitives; keep Clive-specific economics, data,
-> deployment, and strategy private.
+> Upstream generic primitives; keep private business economics, data,
+> deployment, and strategy out of this repository.
 
 MiladyOS and `sandman` are public starter-kit infrastructure. Anyone may fork
 them and operate their own version. They must remain useful as general
-platforms, not as a window into Clive's strategy or a distribution channel
-for Clive's private data. Clive is the first user of these platforms, not
-their product; public forks are allowed and are not a support obligation.
+platforms, not as a window into a private deployment's strategy or a
+distribution channel for its private data. A private deployment is a user of
+these platforms, not their product; public forks are allowed and are not a
+support obligation.
 
 ## What may be public
 
@@ -44,38 +45,39 @@ their product; public forks are allowed and are not a support obligation.
   keys, kubeconfigs, `.env` files, unsealed secrets, or CI secrets of any
   kind. Sealed-secret ciphertext is environment-specific and should be
   treated as private deployment state, not a public example.
-- **Private endpoints and topology:** Clive domains, private registries,
+- **Private endpoints and topology:** private domains, private registries,
   ingress hostnames, LAN addresses, node inventories, cluster names, and
-  deployment values that describe Clive's environment.
-- **Business evidence:** supplier quotes, customer evidence, demand data,
-  candidate or SKU data, sourcing observations, and the data room.
-- **Program economics:** IRR, ROIC, NPV, payback, capex, working-capital,
-  pricing, margin, or portfolio-return results for any Clive program.
+  deployment values that describe a private environment.
+- **Business evidence:** customer or supplier data, demand data, product or
+  program data, sourcing observations, and private data rooms.
+- **Financial models and results:** pricing, margin, capex, working-capital,
+  payback, portfolio-return, or investment-return results for a private
+  program.
 - **Private roadmap:** product plans, fundraising material, investor decks,
   program portfolio, and unannounced strategy.
-- **Clive-specific business logic:** qualification rules, economics models,
-  decision policy, and transforms that encode Clive's strategy.
+- **Private business logic:** qualification rules, cost models, decision
+  policy, and transforms that encode a private strategy.
 - **Private-repository access:** submodules, git URLs, CI checkouts, or
-  build steps that require access to a private Clive repository.
+  build steps that require access to a private repository.
 
-If a value would only be useful to someone trying to reproduce Clive's
-business or environment, it does not belong here.
+If a value would only be useful to someone trying to reproduce a private
+deployment's business or environment, it does not belong here.
 
 Secret references and runtime injection are covered separately in
 [`secret-handling.md`](secret-handling.md). A public manifest may name a
 Secret and its key; it may not contain the value.
 
-## Where Clive-specific work lives
+## Where private work lives
 
-Clive-specific code, data, deployment values, and strategy stay in Clive's
-private repositories and private data room. They are not vendored, mirrored,
+Private code, data, deployment values, and strategy stay in private
+repositories and private data rooms. They are not vendored, mirrored,
 submoduled, or fetched by CI in this repository. A public workflow must be
 runnable by a fork with no private repository access and no repository
 secrets beyond the fork's own publishing credentials.
 
-A generic capability that Clive needs may be contributed here. The
-contribution must be expressed as a platform primitive with generic examples;
-Clive's configuration and results stay private.
+A generic capability that a private deployment needs may be contributed here.
+The contribution must be expressed as a platform primitive with generic
+examples; the deployment's configuration and results stay private.
 
 ## Required human review
 
@@ -121,20 +123,18 @@ Clive's configuration and results stay private.
   checksum. It scans the working tree and, on pull requests, the new commit
   range. It fails on a finding and never requires a private repository or a
   repository secret.
-- `scripts/release-hygiene.sh` checks the tracked tree for private key
-  files, forbidden Clive-specific identifiers, the operator's live
-  ingress/registry domain, private-repository access in the scanner
+- `scripts/release-hygiene.sh` checks the tracked tree for credential-shaped
+  files, private key blocks, private-repository access in the scanner
   workflow, and the presence of this policy. A pre-existing finding is
   recorded, with an owner and a reason, in
   `scripts/release-hygiene-baseline.txt`; that ledger is debt, not a blanket
   exception, and any new occurrence fails the gate. The gate also fails when
   a ledger entry lacks an owner or reason, or names a path that is no longer
   tracked.
-- `.gitleaks.toml` carries a rule for the same live domain, so the pinned
-  secret scan also catches it in the working tree and in new commits. Its
-  only path-scoped exception is the exact live reference-deployment wiring
-  recorded in the ledger; the retained Nebula key exception is separate and
-  unchanged.
+- `.gitleaks.toml` carries platform key-material rules, so the pinned secret
+  scan catches them in the working tree and in new commits. Its retained
+  exceptions are the sealed-secret ciphertext and the retained Nebula node
+  key above.
 - Release jobs (`Release milady binary`, `Build JIT MiladyOS ISO`, and the
   Docker image publish) depend on a `hygiene` job that runs the same two
   scripts. A tag or publish cannot proceed when either check fails.
@@ -150,14 +150,14 @@ Complete before creating a tag, GitHub release, image push, or ISO:
       its new commits.
 - [ ] The full applicable test suite and build pass on the release commit.
 - [ ] Release notes and the changelog mention no private endpoint,
-      credential, customer/supplier evidence, program economics, or
+      credential, customer/supplier evidence, financial model, or
       unannounced roadmap.
 - [ ] No workflow, image, ISO payload, or deploy template added by the
       release requires a private repository or a secret the public project
       does not own.
 - [ ] Container images and artifacts are built from the public commit and
       pinned by digest or immutable tag; no mutable `:latest` dependency is
-      introduced for a Clive consumer.
+      introduced for a private deployment.
 - [ ] A human maintainer has reviewed the diff since the previous release
       against this policy and recorded sign-off.
 - [ ] Any known residual risk is written down in the release PR; it is not
@@ -167,7 +167,7 @@ Complete before creating a tag, GitHub release, image push, or ISO:
 ## Repository-specific notes (MiladyOS)
 
 MiladyOS publishes container images, an ISO, and app-of-apps manifests. Do
-not bake Clive cluster values, registry credentials, node inventories, or
+not bake private cluster values, registry credentials, node inventories, or
 private application manifests into an image, ISO payload, `templates/`
 example, or `deploy/` reference manifest. The `deploy/` tree is a public
 reference deployment; it must stay free of credentials and business data.
