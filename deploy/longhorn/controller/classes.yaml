@@ -44,3 +44,19 @@ parameters:
   dataEngine: v1
   replicaSoftAntiAffinity: disabled
   replicaAutoBalance: disabled
+---
+# One local disk per PostgreSQL instance. CloudNativePG replicates the database.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-pg-local
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  numberOfReplicas: '1'
+  dataLocality: strict-local
+  fsType: ext4
+  dataEngine: v1
+  replicaAutoBalance: disabled

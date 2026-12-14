@@ -49,3 +49,27 @@ class Readiness(unittest.TestCase):
             {"spec": {"numberOfReplicas": 2}, "status": {"currentNodeID": "old",
              "state": "attached", "robustness": "healthy"}}]
         self.assertFalse(hook.check("test", "one", "new"))
+
+    def test_degraded_grace(self):
+        now = hook.datetime.fromisoformat("2026-12-14T01:00:00Z")
+        old = "2026-12-14T00:50:00Z"
+        recent = "2026-12-14T00:50:01Z"
+        volume = {"spec": {"numberOfReplicas": 3}, "status": {
+            "state": "attached", "robustness": "degraded", "lastDegradedAt": old}}
+        self.assertEqual(hook.required_copies(volume, 3, old, now), 2)
+        for ts in (None, "", "invalid", recent, "2026-12-14T02:00:00Z"):
+            self.assertIsNone(hook.required_copies(volume, 3, ts, now))
+        volume["status"]["lastDegradedAt"] = recent
+        self.assertIsNone(hook.required_copies(volume, 3, old, now))
+        volume["status"]["lastDegradedAt"] = old
+        for count in (1, 2):
+            volume["spec"]["numberOfReplicas"] = count
+            self.assertIsNone(hook.required_copies(volume, count, old, now))
+        volume["spec"]["numberOfReplicas"] = 3
+        for robustness in ("faulted", "unknown"):
+            volume["status"]["robustness"] = robustness
+            self.assertIsNone(hook.required_copies(volume, 3, old, now))
+        volume["status"]["robustness"] = "healthy"
+        self.assertEqual(hook.required_copies(volume, 3, None, now), 3)
+        volume["status"]["restoreRequired"] = True
+        self.assertIsNone(hook.required_copies(volume, 3, old, now))

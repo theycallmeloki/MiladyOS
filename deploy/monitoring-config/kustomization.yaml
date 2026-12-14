@@ -8,3 +8,4 @@ resources:
   - alertmanager-nfs-pv.yaml
   - loki-data-v2.yaml
   - monitoring-grafana-v2.yaml
+  - recovery-alerts.yaml

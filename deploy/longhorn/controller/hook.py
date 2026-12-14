@@ -1,6 +1,7 @@
 """Opt-in Metacontroller sync hook. Only the decorator writes Pod annotations."""
 import json
 import ssl
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote
@@ -34,7 +35,32 @@ def placed(count, engines, replicas):
     return False
 
 
-def check(namespace, name, node):
+def past_grace(start, now):
+    try:
+        seconds = (now - datetime.fromisoformat(start)).total_seconds()
+        return seconds >= 600
+    except (TypeError, ValueError):
+        return False
+
+
+def required_copies(volume, count, started, now):
+    status = volume["status"]
+    if (status["state"] != "attached" or volume["spec"]["numberOfReplicas"] != count
+            or volume.get("metadata", {}).get("deletionTimestamp")
+            or status.get("restoreRequired") or status.get("isStandby")
+            or volume["spec"].get("salvageRequested")):
+        return None
+    if status["robustness"] == "healthy":
+        return count
+    # Never lower a standard or scratch tier's threshold. Require both a
+    # sustained degradation and a mounted, waiting consumer for ten minutes.
+    if (count == 3 and status["robustness"] == "degraded"
+            and past_grace(started, now) and past_grace(status.get("lastDegradedAt"), now)):
+        return 2
+    return None
+
+
+def check(namespace, name, node, started=None):
     pvc = get(f"/api/v1/namespaces/{namespace}/persistentvolumeclaims/{name}")
     count = COUNTS.get(pvc["spec"].get("storageClassName"))
     if not count or pvc["status"]["phase"] != "Bound" or pvc["metadata"].get("deletionTimestamp"):
@@ -46,13 +72,13 @@ def check(namespace, name, node):
         return False
     handle = quote(csi["volumeHandle"], safe="")
     volume = get(LH + "volumes/" + handle)
-    if (volume["status"]["state"] != "attached" or volume["status"]["robustness"] != "healthy"
-            or volume["spec"]["numberOfReplicas"] != count):
+    minimum = required_copies(volume, count, started, datetime.now(timezone.utc))
+    if minimum is None:
         return False
     if "ReadWriteMany" not in pvc["spec"]["accessModes"] and volume["status"].get("currentNodeID") != node:
         return False
     selector = "?labelSelector=longhornvolume%3D" + handle
-    return placed(count, get(LH + "engines" + selector)["items"],
+    return placed(minimum, get(LH + "engines" + selector)["items"],
                   get(LH + "replicas" + selector)["items"])
 
 
@@ -66,10 +92,11 @@ def sync(pod):
               if "persistentVolumeClaim" in v]
     # Wait until kubelet has mounted this Pod's volumes. A previous consumer
     # can still own a healthy RWO attachment while this Pod is Pending.
-    running = any(i["name"] == "wait-for-longhorn" and "running" in i["state"]
-                  for i in pod.get("status", {}).get("initContainerStatuses", []))
-    ready = running and claims and all(check(meta["namespace"], name, pod["spec"]["nodeName"])
-                                       for name in claims)
+    running = next((i["state"]["running"] for i in pod.get("status", {}).get("initContainerStatuses", [])
+                    if i["name"] == "wait-for-longhorn" and "running" in i["state"]), None)
+    ready = running is not None and claims and all(
+        check(meta["namespace"], name, pod["spec"]["nodeName"], running.get("startedAt"))
+        for name in claims)
     return {"annotations": {KEY: meta["uid"] if ready else "waiting"}, "resyncAfterSeconds": 10}
 
 
