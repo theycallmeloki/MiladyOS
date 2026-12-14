@@ -3,6 +3,51 @@
 
 ## Grafana configuration
 grafana:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                storage.miladyos.io/gate: enabled
+            namespaceSelector: {}
+            topologyKey: kubernetes.io/hostname
+  podLabels:
+    storage.miladyos.io/gate: enabled
+  extraInitContainers:
+    - name: wait-for-longhorn
+      image: busybox:1.36
+      command:
+      - sh
+      - -ec
+      - |
+        echo "Waiting for healthy Longhorn volumes"
+        until [ "$(cat /signal/ready)" = "$POD_UID" ]; do sleep 3; done
+        echo "Longhorn volumes ready"
+      env:
+      - name: POD_UID
+        valueFrom:
+          fieldRef: {fieldPath: metadata.uid}
+      volumeMounts:
+      - {name: longhorn-signal, mountPath: /signal, readOnly: true}
+      resources:
+        requests: {cpu: 5m, memory: 4Mi}
+        limits: {memory: 16Mi}
+      securityContext:
+        runAsUser: 65532
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        seccompProfile: {type: RuntimeDefault}
+        capabilities: {drop: [ALL]}
+  extraContainerVolumes:
+    - name: longhorn-signal
+      downwardAPI:
+        items:
+        - path: ready
+          fieldRef:
+            fieldPath: metadata.annotations['storage.miladyos.io/ready']
   enabled: true
   # The investor dashboard requires two independent gates:
   #
@@ -52,8 +97,8 @@ grafana:
     type: Recreate
   persistence:
     enabled: true
-    existingClaim: monitoring-grafana-nfs
-    storageClassName: ""
+    existingClaim: monitoring-grafana-v2
+    storageClassName: longhorn-critical
     size: 5Gi
   ingress:
     enabled: true
@@ -92,16 +137,60 @@ grafana:
 ## Prometheus configuration
 prometheus:
   prometheusSpec:
+    affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  storage.miladyos.io/gate: enabled
+              namespaceSelector: {}
+              topologyKey: kubernetes.io/hostname
+    podMetadata:
+      labels:
+        storage.miladyos.io/gate: enabled
+    initContainers:
+      - name: wait-for-longhorn
+        image: busybox:1.36
+        command:
+        - sh
+        - -ec
+        - |
+          echo "Waiting for healthy Longhorn volumes"
+          until [ "$(cat /signal/ready)" = "$POD_UID" ]; do sleep 3; done
+          echo "Longhorn volumes ready"
+        env:
+        - name: POD_UID
+          valueFrom:
+            fieldRef: {fieldPath: metadata.uid}
+        volumeMounts:
+        - {name: longhorn-signal, mountPath: /signal, readOnly: true}
+        resources:
+          requests: {cpu: 5m, memory: 4Mi}
+          limits: {memory: 16Mi}
+        securityContext:
+          runAsUser: 65532
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          seccompProfile: {type: RuntimeDefault}
+          capabilities: {drop: [ALL]}
+    volumes:
+      - name: longhorn-signal
+        downwardAPI:
+          items:
+          - path: ready
+            fieldRef:
+              fieldPath: metadata.annotations['storage.miladyos.io/ready']
     retention: 365d
+    retentionSize: 16GB
     storageSpec:
       volumeClaimTemplate:
         metadata:
-          name: prometheus-data-nfs
+          name: prometheus-data-v2
         spec:
-          storageClassName: ""
-          selector:
-            matchLabels:
-              app: prometheus-nfs
+          storageClassName: longhorn-standard
           accessModes: ["ReadWriteOnce"]
           resources:
             requests:
@@ -114,15 +203,58 @@ prometheus:
 ## Alertmanager configuration
 alertmanager:
   alertmanagerSpec:
+    affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  storage.miladyos.io/gate: enabled
+              namespaceSelector: {}
+              topologyKey: kubernetes.io/hostname
+    podMetadata:
+      labels:
+        storage.miladyos.io/gate: enabled
+    initContainers:
+      - name: wait-for-longhorn
+        image: busybox:1.36
+        command:
+        - sh
+        - -ec
+        - |
+          echo "Waiting for healthy Longhorn volumes"
+          until [ "$(cat /signal/ready)" = "$POD_UID" ]; do sleep 3; done
+          echo "Longhorn volumes ready"
+        env:
+        - name: POD_UID
+          valueFrom:
+            fieldRef: {fieldPath: metadata.uid}
+        volumeMounts:
+        - {name: longhorn-signal, mountPath: /signal, readOnly: true}
+        resources:
+          requests: {cpu: 5m, memory: 4Mi}
+          limits: {memory: 16Mi}
+        securityContext:
+          runAsUser: 65532
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          seccompProfile: {type: RuntimeDefault}
+          capabilities: {drop: [ALL]}
+    volumes:
+      - name: longhorn-signal
+        downwardAPI:
+          items:
+          - path: ready
+            fieldRef:
+              fieldPath: metadata.annotations['storage.miladyos.io/ready']
     storage:
       volumeClaimTemplate:
         metadata:
-          name: alertmanager-data-nfs
+          name: alertmanager-data-v2
         spec:
-          storageClassName: ""
-          selector:
-            matchLabels:
-              app: alertmanager-nfs
+          storageClassName: longhorn-standard
           accessModes: ["ReadWriteOnce"]
           resources:
             requests:
