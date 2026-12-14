@@ -160,6 +160,8 @@ spec:
         app.kubernetes.io/name: ax-server
     spec:
       serviceAccountName: ax-server
+      imagePullSecrets:
+        - name: kaniko-registry-pull
       containers:
         - name: ax-server
           image: miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-server@sha256:62cb6d44debdf00307c8046da70c94d950a38e1a7d97037847a30aa262e67f79

@@ -23,6 +23,7 @@ spec:
       # then ignores the YAML block; later HTTP changes are made in the UI and
       # promoted from its repair/confirmation flow.
       labels:
+        storage.miladyos.io/gate: enabled
         app: homeassistant
     spec:
       hostNetwork: true
@@ -30,7 +31,42 @@ spec:
       # kubernetes.default.svc (needed by the token-provisioning sidecar).
       dnsPolicy: ClusterFirstWithHostNet
       serviceAccountName: homeassistant
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    storage.miladyos.io/gate: enabled
+                namespaceSelector: {}
+                topologyKey: kubernetes.io/hostname
       initContainers:
+      - name: wait-for-longhorn
+        image: busybox:1.36
+        command:
+        - sh
+        - -ec
+        - |
+          echo "Waiting for healthy Longhorn volumes"
+          until [ "$(cat /signal/ready)" = "$POD_UID" ]; do sleep 3; done
+          echo "Longhorn volumes ready"
+        env:
+        - name: POD_UID
+          valueFrom:
+            fieldRef: {fieldPath: metadata.uid}
+        volumeMounts:
+        - {name: longhorn-signal, mountPath: /signal, readOnly: true}
+        resources:
+          requests: {cpu: 5m, memory: 4Mi}
+          limits: {memory: 16Mi}
+        securityContext:
+          runAsUser: 65532
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          seccompProfile: {type: RuntimeDefault}
+          capabilities: {drop: [ALL]}
       - name: volume-permissions
         image: busybox
         securityContext:
@@ -73,6 +109,9 @@ spec:
       - image: ghcr.io/home-assistant/home-assistant:latest
         imagePullPolicy: Always
         name: homeassistant
+        readinessProbe:
+          tcpSocket: {port: web}
+          periodSeconds: 5
         securityContext:
           allowPrivilegeEscalation: true
           runAsUser: 0
@@ -97,6 +136,11 @@ spec:
         image: ghcr.io/home-assistant/home-assistant:latest
         imagePullPolicy: IfNotPresent
         command: ["python3", "/bootstrap/onboard.py"]
+        # Keep the first-user setup page off the ingress until onboarding finishes.
+        readinessProbe:
+          exec:
+            command: ["test", "-f", "/tmp/onboarding-ready"]
+          periodSeconds: 5
         env:
         - name: HA_OWNER_NAME
           valueFrom:
@@ -124,9 +168,15 @@ spec:
           name: bootstrap
           readOnly: true
       volumes:
+        - name: longhorn-signal
+          downwardAPI:
+            items:
+            - path: ready
+              fieldRef:
+                fieldPath: metadata.annotations['storage.miladyos.io/ready']
         - name: homeassistant
           persistentVolumeClaim:
-            claimName: homeassistant-nfs
+            claimName: homeassistant-v2
         - name: ha-config
           configMap:
             name: ha-configuration
@@ -137,3 +187,15 @@ spec:
         - name: bootstrap
           configMap:
             name: ha-bootstrap
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: homeassistant-v2
+  namespace: homeassistant
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-critical
+  resources:
+    requests:
+      storage: 10Gi

@@ -51,17 +51,24 @@ spec:
         app: kaniko-hook
     spec:
       serviceAccountName: kaniko-hook
+      imagePullSecrets:
+        - name: kaniko-registry-pull
       containers:
         - name: hook
-          image: miladyosregistry.transparentlyrotatableproxy.site/kaniko-hook:2
+          image: miladyosregistry.transparentlyrotatableproxy.site/kaniko-hook:3
           imagePullPolicy: Always
           ports:
             - containerPort: 8090
           env:
             - name: KANIKO_REGISTRY
               value: miladyosregistry.transparentlyrotatableproxy.site
+            - name: KANIKO_REGISTRY_SECRET
+              value: kaniko-registry-build
             - name: KANIKO_NAMESPACE
               value: sandman
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8090}
+            periodSeconds: 5
           resources:
             requests:
               cpu: 50m

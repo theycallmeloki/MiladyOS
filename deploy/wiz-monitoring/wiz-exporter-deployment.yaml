@@ -17,11 +17,48 @@ spec:
   template:
     metadata:
       labels:
+        storage.miladyos.io/gate: enabled
         app: wiz-exporter
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "9678"
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    storage.miladyos.io/gate: enabled
+                namespaceSelector: {}
+                topologyKey: kubernetes.io/hostname
+      initContainers:
+      - name: wait-for-longhorn
+        image: busybox:1.36
+        command:
+        - sh
+        - -ec
+        - |
+          echo "Waiting for healthy Longhorn volumes"
+          until [ "$(cat /signal/ready)" = "$POD_UID" ]; do sleep 3; done
+          echo "Longhorn volumes ready"
+        env:
+        - name: POD_UID
+          valueFrom:
+            fieldRef: {fieldPath: metadata.uid}
+        volumeMounts:
+        - {name: longhorn-signal, mountPath: /signal, readOnly: true}
+        resources:
+          requests: {cpu: 5m, memory: 4Mi}
+          limits: {memory: 16Mi}
+        securityContext:
+          runAsUser: 65532
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          seccompProfile: {type: RuntimeDefault}
+          capabilities: {drop: [ALL]}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -91,6 +128,12 @@ spec:
           initialDelaySeconds: 15
           periodSeconds: 15
       volumes:
+      - name: longhorn-signal
+        downwardAPI:
+          items:
+          - path: ready
+            fieldRef:
+              fieldPath: metadata.annotations['storage.miladyos.io/ready']
       - name: script
         configMap:
           name: wiz-exporter-script
@@ -99,7 +142,7 @@ spec:
             path: exporter.py
       - name: data
         persistentVolumeClaim:
-          claimName: wiz-exporter-data-nfs
+          claimName: wiz-exporter-data-v2
 ---
 apiVersion: v1
 kind: Service
@@ -115,3 +158,15 @@ spec:
     name: metrics
   selector:
     app: wiz-exporter
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wiz-exporter-data-v2
+  namespace: monitoring
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-standard
+  resources:
+    requests:
+      storage: 1Gi

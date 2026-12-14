@@ -122,6 +122,10 @@ def build_pod(obj):
         },
     }
     auth = spec.get("authSecret")
+    # Only builds targeting our own TLS registry receive its writer credential.
+    if (not auth and meta.get("namespace") == NAMESPACE
+            and dest.partition("/")[0] == REGISTRY):
+        auth = os.getenv("KANIKO_REGISTRY_SECRET")
     if auth:
         pod["spec"]["containers"][0]["volumeMounts"].append(
             {"name": "docker-config", "mountPath": "/kaniko/.docker"})

@@ -379,6 +379,8 @@ data:
         idle()
 
     def idle():
+        with open("/tmp/onboarding-ready", "w", encoding="utf-8") as ready:
+            ready.write("done")
         if "--once" in sys.argv:
             return
         while True:
