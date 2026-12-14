@@ -1,0 +1,44 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-critical
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  numberOfReplicas: '3'
+  fsType: ext4
+  dataEngine: v1
+  replicaSoftAntiAffinity: disabled
+  replicaAutoBalance: best-effort
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-standard
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  numberOfReplicas: '2'
+  fsType: ext4
+  dataEngine: v1
+  replicaSoftAntiAffinity: disabled
+  replicaAutoBalance: best-effort
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-scratch
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  numberOfReplicas: '1'
+  fsType: ext4
+  dataEngine: v1
+  replicaSoftAntiAffinity: disabled
+  replicaAutoBalance: disabled
