@@ -5,13 +5,16 @@ metadata:
   namespace: argocd
 spec:
   project: default
-  source:
-    repoURL: https://grafana.github.io/helm-charts
+  sources:
+  - repoURL: https://grafana.github.io/helm-charts
     targetRevision: 6.53.0
     chart: loki
     helm:
       valueFiles:
-      - https://raw.githubusercontent.com/theycallmeloki/MiladyOS/main/deploy/loki/loki-values.yaml
+      - $values/deploy/loki/loki-values.yaml
+  - repoURL: https://github.com/theycallmeloki/MiladyOS
+    targetRevision: HEAD
+    ref: values
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

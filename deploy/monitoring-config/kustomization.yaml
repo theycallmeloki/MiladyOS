@@ -6,3 +6,5 @@ resources:
   - loki-nfs-pvc.yaml
   - prometheus-nfs-pv.yaml
   - alertmanager-nfs-pv.yaml
+  - loki-data-v2.yaml
+  - monitoring-grafana-v2.yaml
