@@ -1,8 +1,5 @@
-# In-cluster image store for sandman pipeline builds (NOT ogmiladyloki — that
-# account is MiladyOS-only). registry:2 on a longhorn PVC, exposed on the LAN
-# via metallb so the control-plane host and the builder can pull built images.
-# Namespace sandman is owned by the sandman app (sandman repo deploy/k8s) —
-# NOT defined here, to avoid ArgoCD namespace-ownership conflicts.
+# The TLS ingress is the external endpoint. Only the authenticated proxy
+# listens on the pod network. Local registry storage stays on loopback.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -58,7 +55,22 @@ spec:
           readOnlyRootFilesystem: true
           seccompProfile: {type: RuntimeDefault}
           capabilities: {drop: [ALL]}
+      automountServiceAccountToken: false
       containers:
+        - name: registry-access
+          image: nginx:1.28-bookworm@sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609
+          command: ["nginx", "-g", "daemon off;"]
+          ports:
+            - name: http
+              containerPort: 5000
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+          volumeMounts:
+            - {name: access-config, mountPath: /etc/nginx/conf.d, readOnly: true}
+            - {name: access-users, mountPath: /etc/registry-users, readOnly: true}
         - name: registry
           image: registry:2.8.3
           env:
@@ -67,8 +79,10 @@ spec:
             # still requires an explicit garbage-collect pass.
             - name: REGISTRY_STORAGE_DELETE_ENABLED
               value: "true"
-          ports:
-            - containerPort: 5000
+            - name: REGISTRY_HTTP_ADDR
+              value: "127.0.0.1:5001"
+            - name: REGISTRY_HTTP_RELATIVEURLS
+              value: "true"
           volumeMounts:
             - name: data
               mountPath: /var/lib/registry
@@ -77,6 +91,12 @@ spec:
               cpu: 100m
               memory: 256Mi
       volumes:
+        - name: access-config
+          configMap:
+            name: kaniko-registry-access
+        - name: access-users
+          secret:
+            secretName: kaniko-registry-auth
         - name: longhorn-signal
           downwardAPI:
             items:
@@ -93,8 +113,7 @@ metadata:
   name: kaniko-registry
   namespace: sandman
 spec:
-  type: LoadBalancer
-  loadBalancerIP: 192.168.1.202
+  type: ClusterIP
   selector:
     app: kaniko-registry
   ports:
@@ -112,3 +131,35 @@ spec:
   resources:
     requests:
       storage: 30Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kaniko-registry-access
+  namespace: sandman
+data:
+  default.conf: |
+    map $request_method $registry_accounts {
+      default writers;
+      GET readers;
+      HEAD readers;
+    }
+    server {
+      listen 5000;
+      client_max_body_size 0;
+      # Avoid logging upload state tokens in query strings.
+      access_log off;
+      location / {
+        auth_basic "Kaniko registry";
+        auth_basic_user_file /etc/registry-users/$registry_accounts;
+        proxy_set_header Authorization "";
+        proxy_set_header Host $http_host;
+        proxy_set_header Connection "";
+        proxy_http_version 1.1;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_read_timeout 900s;
+        proxy_send_timeout 900s;
+        proxy_pass http://127.0.0.1:5001;
+      }
+    }

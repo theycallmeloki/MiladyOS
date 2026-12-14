@@ -55,23 +55,37 @@ def sanitize(name):
     return re.sub(r"[^a-z0-9-]", "-", name.lower()).strip("-")[:48]
 
 
-def registry_has_tag(registry, image, tag):
+def registry_open(req, namespace):
+    """Read metadata with the scoped pull secret when available."""
+    host = req.host
+    # Never send registry credentials to another host on a redirect.
+    if host == "miladyosregistry.transparentlyrotatableproxy.site":
+        result = kubectl(["-n", namespace, "get", "secret", "kaniko-registry-pull",
+                          "-o", "json"], check=False)
+        if result.returncode == 0:
+            encoded = json.loads(result.stdout)["data"][".dockerconfigjson"]
+            auth = json.loads(base64.b64decode(encoded))["auths"][host]["auth"]
+            req.add_unredirected_header("Authorization", "Basic " + auth)
+    return urllib.request.urlopen(req, timeout=15)
+
+
+def registry_has_tag(registry, image, tag, namespace=NAMESPACE):
     """True if <registry>/<image>:<tag> already exists (skip rebuilds)."""
     url = f"https://{registry}/v2/{image}/tags/list"
     try:
-        with urllib.request.urlopen(url, timeout=15) as r:
+        with registry_open(urllib.request.Request(url), namespace) as r:
             tags = json.load(r).get("tags", [])
         return tag in tags
     except Exception:
         return False  # registry unreachable/unknown -> build anyway (kubectl will surface real errors)
 
 
-def registry_digest(registry, image, tag):
+def registry_digest(registry, image, tag, namespace=NAMESPACE):
     """Best-effort digest for the built image; None if not retrievable."""
     url = f"https://{registry}/v2/{image}/manifests/{tag}"
     req = urllib.request.Request(url, method="HEAD", headers={"Accept": "application/vnd.docker.distribution.manifest.v2+json"})
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with registry_open(req, namespace) as r:
             return r.headers.get("Docker-Content-Digest")
     except Exception:
         return None
@@ -192,7 +206,7 @@ def main():
     # image component for the registry existence check / digest fetch:
     image_part = args.image or (args.destination.split("/", 1)[1].rsplit(":", 1)[0] if args.destination else None)
 
-    if not args.no_skip_if_exists and image_part and registry_has_tag(args.registry, image_part, args.tag or "latest"):
+    if not args.no_skip_if_exists and image_part and registry_has_tag(args.registry, image_part, args.tag or "latest", args.namespace):
         log(f"image already in registry ({dest}) — skipping kaniko build")
         return 0
 
@@ -229,7 +243,7 @@ def main():
         log(f"build FAILED: {err}")
         return 1
 
-    digest = registry_digest(args.registry, image_part, args.tag or "latest") if image_part else None
+    digest = registry_digest(args.registry, image_part, args.tag or "latest", args.namespace) if image_part else None
     if digest:
         log(f"build SUCCEEDED: {dest} digest={digest}")
     else:
