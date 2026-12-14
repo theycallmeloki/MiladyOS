@@ -86,17 +86,7 @@ steps:
         tag = head_id[:12]
         dest = f"{registry}/{image}:{tag}"
         Path(os.environ["CI_WORKSPACE"], ".destination").write_text(dest)
-        # registry-skip guard (tags/list is authless; manifest HEAD is not):
-        # a tag already present means this revision is already built
-        ws = Path(os.environ["CI_WORKSPACE"])
-        try:
-            with urllib.request.urlopen(f"https://{registry}/v2/{image}/tags/list", timeout=20) as r:
-                tags = json.load(r).get("tags", []) or []
-            if tag in tags:
-                (ws / ".skip").write_text("present\n")
-                print(f"registry-skip: {dest} already exists", flush=True)
-        except Exception as e:
-            print(f"skip check failed ({e}); will build", flush=True)
+        # The authenticated submit step checks the tag before building.
         print(f"context: {n} files of {name}@{head_id} -> {dest}", flush=True)
         PY
 
@@ -108,10 +98,6 @@ steps:
     commands:
       - |
         set -e
-        if [ -f "$CI_WORKSPACE/.skip" ]; then
-          echo "registry-skip: $(cat "$CI_WORKSPACE/.destination") already built"
-          exit 0
-        fi
         mkdir -p "$CI_WORKSPACE/.kube"
         printf '%s' "$KUBECONFIG_CONTENT" > "$CI_WORKSPACE/.kube/config"
         chmod 600 "$CI_WORKSPACE/.kube/config"

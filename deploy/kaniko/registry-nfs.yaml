@@ -1,4 +1,4 @@
-# Static TrueNAS NFS volume for the in-cluster sandman build registry.
+# Inactive static NFS claim retained for recovery. The registry uses kaniko-registry-data-v2.
 # Old Longhorn PVC kaniko-registry-data remains for rollback.
 apiVersion: v1
 kind: PersistentVolume

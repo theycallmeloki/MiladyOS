@@ -203,10 +203,15 @@ def main():
         return 2
 
     dest = args.destination or f"{args.registry}/{args.image}:{args.tag}"
-    # image component for the registry existence check / digest fetch:
-    image_part = args.image or (args.destination.split("/", 1)[1].rsplit(":", 1)[0] if args.destination else None)
+    # Woodpecker supplies the full destination, including a revision tag.
+    registry, slash, repository = dest.partition("/")
+    if not slash or not registry or not repository:
+        ap.error("destination must include the registry and repository")
+    image_part, colon, tag = repository.rpartition(":")
+    if not colon:
+        image_part, tag = repository, "latest"
 
-    if not args.no_skip_if_exists and image_part and registry_has_tag(args.registry, image_part, args.tag or "latest", args.namespace):
+    if not args.no_skip_if_exists and image_part and registry_has_tag(registry, image_part, tag, args.namespace):
         log(f"image already in registry ({dest}) — skipping kaniko build")
         return 0
 
@@ -215,7 +220,7 @@ def main():
     b64 = base64.b64encode(data).decode()
     log(f"context: {len(data)} bytes raw, {len(b64)} base64")
 
-    tag_part = (args.tag or "latest").lower()
+    tag_part = sanitize(tag)
     if args.name:
         name = args.name
     else:
@@ -243,7 +248,7 @@ def main():
         log(f"build FAILED: {err}")
         return 1
 
-    digest = registry_digest(args.registry, image_part, args.tag or "latest", args.namespace) if image_part else None
+    digest = registry_digest(registry, image_part, tag, args.namespace) if image_part else None
     if digest:
         log(f"build SUCCEEDED: {dest} digest={digest}")
     else:

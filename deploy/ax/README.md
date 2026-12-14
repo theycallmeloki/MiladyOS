@@ -88,15 +88,13 @@ kubectl get ns ate-system ax-system \
 
 ### Registry availability
 
-The nodes pull the ax images anonymously from the LAN registry:
+Use the [Kaniko reader login](../kaniko/README.md) before checking images. The server pod references the namespace-local pull secret.
 
 ```bash
-REG=192.168.1.202:5000
+REG=miladyosregistry.transparentlyrotatableproxy.site
 check() {
   img=$1; digest=$2
-  got=$(curl -sI -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
-    "http://$REG/v2/ax-images/$img/manifests/$digest" |
-    tr -d '\r' | awk -F': ' 'tolower($1)=="docker-content-digest"{print $2}')
+  got=$(docker pull "$REG/ax-images/$img@$digest" | awk '/^Digest:/ {print $2}')
   printf '%s: pinned=%s served=%s\n' "$img" "$digest" "${got:-<missing>}"
 }
 check ax-server sha256:62cb6d44debdf00307c8046da70c94d950a38e1a7d97037847a30aa262e67f79

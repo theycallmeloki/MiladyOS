@@ -5,6 +5,8 @@ kind: ServiceAccount
 metadata:
   name: kaniko-builder
   namespace: sandman
+imagePullSecrets:
+  - name: kaniko-registry-pull
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -12,6 +14,10 @@ metadata:
   name: kanikobuilds-admin
   namespace: sandman
 rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [kaniko-registry-pull]
+    verbs: [get]
   - apiGroups: [build.miladyos.io]
     resources: [kanikobuilds, kanikobuilds/status]
     verbs: [get, list, watch, create, update, patch, delete]

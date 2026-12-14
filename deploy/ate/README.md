@@ -118,17 +118,11 @@ pod from `Dockerfile.<image>` copies of upstream's Dockerfiles with a golang
 build stage (upstream's copies `bin/linux_<arch>/...`, which no checkout has).
 Context is a `git clone` of google/ax at tag `v0.4.0-rc.1` into an emptyDir;
 the derived Dockerfile is mounted from a ConfigMap and copied into the context.
-Kaniko pushes to `kaniko-registry.sandman.svc.cluster.local:5000/ax-images/<name>`,
-which is the same registry the nodes pull as the cluster's `<registry>` (the
-reference deployment's registry name is operator values, not public).
-
-After a build, read the digest and pin it in the manifests:
+Kaniko pushes to the authenticated [build registry](../kaniko/README.md).
+Use the reader login for verification and pin the digest returned by the build.
 
 ```bash
-TAG=<tag the kaniko Job pushed>   # manifests pin the digest, not the tag
-curl -sI -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
-  http://192.168.1.202:5000/v2/ax-images/ax-server/manifests/$TAG |
-  tr -d '\r' | grep -i docker-content-digest
+docker pull "miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-server:$TAG"
 ```
 
 Current digests (all built from ax `v0.4.0-rc.1`):

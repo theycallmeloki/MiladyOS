@@ -43,7 +43,7 @@ spec:
                   description: "Image tag (default: latest)"
                 destination:
                   type: string
-                  description: Full destination ref, overrides image/tag (e.g. 192.168.1.202:5000/foo:1)
+                  description: Full destination ref, overrides image/tag (e.g. registry.example/foo:1)
                 contextBase64:
                   type: string
                   description: Build context as base64-encoded tar.gz (must contain Dockerfile at root). Small contexts only — inline argv caps at ~128KB base64.
