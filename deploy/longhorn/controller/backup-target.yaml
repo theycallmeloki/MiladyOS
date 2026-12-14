@@ -1,0 +1,11 @@
+apiVersion: longhorn.io/v1beta2
+kind: BackupTarget
+metadata:
+  name: default
+  namespace: longhorn-system
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  backupTargetURL: s3://miladyos@us-east-1/longhorn/
+  credentialSecret: workstation-backup
+  pollInterval: 5m0s

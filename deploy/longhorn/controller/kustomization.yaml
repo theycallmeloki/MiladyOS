@@ -4,6 +4,8 @@ resources:
 - classes.yaml
 - static-setting.yaml
 - workstation-daily.yaml
+- workstation-sealed.json
+- backup-target.yaml
 - hook.yaml
 configMapGenerator:
 - name: longhorn-readiness
