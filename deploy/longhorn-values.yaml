@@ -2,12 +2,9 @@
 
 # Default settings
 defaultSettings:
-  # Three replicas across the four storage nodes (talos-5oi-fsg, talos-e03-w4r,
-  # talos-koo-1jr, talos-of4-m85). Soft anti-affinity allows co-location when
-  # capacity is tight, so all replicas can be placed and the volume reaches
-  # "healthy" instead of sitting degraded forever.
-  defaultReplicaCount: 3
-  replicaSoftAntiAffinity: true
+  # New PVCs inherit the two-replica standard tier from Argo CD.
+  defaultReplicaCount: 2
+  replicaSoftAntiAffinity: false
   replicaAutoBalance: best-effort
   # Recreate workload pods when their node is gone instead of leaving them
   # stuck in ContainerCreating against a faulted volume.
@@ -19,24 +16,12 @@ defaultSettings:
   # Default data path for Talos
   defaultDataPath: "/var/lib/longhorn"
 
-# Make this the default StorageClass so all PVCs use it automatically
-storageClass:
-  create: true
-  name: "longhorn"
-  isDefaultClass: true
-  allowVolumeExpansion: true
-  reclaimPolicy: "Delete"
-  volumeBindingMode: "WaitForFirstConsumer"
-  parameters:
-    # Overrides defaultSettings.defaultReplicaCount for every PVC bound through
-    # this class, so it has to match it or new volumes come back degraded.
-    numberOfReplicas: "3"
-    fsType: "ext4"
-
-# Persistence settings
+# The chart always renders a ConfigMap for a class named longhorn.
+# The post-renderer removes it. Keep a fallback install non-default.
 persistence:
-  defaultClass: true
-  defaultClassReplicaCount: 3
+  defaultClass: false
+  defaultClassReplicaCount: 2
+  reclaimPolicy: Retain
 
 # UI service configuration
 service:

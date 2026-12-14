@@ -1,0 +1,9 @@
+apiVersion: longhorn.io/v1beta2
+kind: Setting
+metadata:
+  name: default-longhorn-static-storage-class
+  namespace: longhorn-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+value: longhorn-standard

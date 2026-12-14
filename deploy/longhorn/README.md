@@ -1,6 +1,6 @@
 # Longhorn startup checks
 
-Argo CD tracks the controller directory through the longhorn-readiness Application. It requires Longhorn v1 engines, Metacontroller and the existing metacontroller and longhorn-system namespaces. The storage classes do not replace the cluster default or modify existing claims.
+Argo CD tracks the controller directory through the longhorn-readiness Application. It requires Longhorn v1 engines, Metacontroller and the existing metacontroller and longhorn-system namespaces. The cluster default is longhorn-standard. Existing claims keep their original class names. Longhorn uses standard for static bindings too. The Helm post-renderer omits the chart's legacy class generator. Use it on every Longhorn upgrade to prevent recreating the legacy class.
 
 | Class | Distinct worker nodes | Reclaim policy |
 | --- | ---: | --- |

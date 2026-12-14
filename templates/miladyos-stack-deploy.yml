@@ -49,11 +49,13 @@ steps:
         helm upgrade --install longhorn longhorn/longhorn \
           --namespace longhorn-system \
           --create-namespace \
+          --post-renderer ./deploy/longhorn/filter-chart.sh \
           --values deploy/longhorn-values.yaml \
           --wait --timeout 10m
         kubectl -n longhorn-system wait --for=condition=ready pod \
           -l app=longhorn-manager --timeout=300s
         kubectl -n longhorn-system get pods
+        kubectl apply -f deploy/longhorn/controller/classes.yaml
 
   install-argocd:
     image: alpine:3.20
