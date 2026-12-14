@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
 - classes.yaml
 - static-setting.yaml
+- workstation-daily.yaml
 - hook.yaml
 configMapGenerator:
 - name: longhorn-readiness

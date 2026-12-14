@@ -1,0 +1,15 @@
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: workstation-daily
+  namespace: longhorn-system
+spec:
+  name: workstation-daily
+  task: backup
+  cron: "30 20 * * *"
+  groups: [default]
+  concurrency: 1
+  retain: 14
+  labels:
+    recurring-job.longhorn.io/source: user-created
+  parameters: {}
