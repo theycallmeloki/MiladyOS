@@ -1,0 +1,5 @@
+# BEGIN miladyos recovery
+* * * * * "$HOME/.local/lib/miladyos-recovery/serve" >>"$HOME/.local/state/miladyos-recovery/s3.log" 2>&1
+13 0,6,12,18 * * * "$HOME/.local/lib/miladyos-recovery/backup" >"$HOME/.local/state/miladyos-recovery/backup.log" 2>&1
+20 4 * * 0 "$HOME/.local/lib/miladyos-recovery/verify" >"$HOME/.local/state/miladyos-recovery/verify.log" 2>&1
+# END miladyos recovery

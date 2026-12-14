@@ -14,7 +14,7 @@ spec:
           annotations:
             summary: 'Clive deployment {{ $labels.deployment }} has been unavailable for ten minutes'
         - alert: CliveDatabaseReplicaMissing
-          expr: sum(kube_pod_status_ready{namespace="clive", pod=~"tela-pg-[0-9]+",condition="true"}) < 3
+          expr: (sum(kube_pod_status_ready{namespace="clive", pod=~"tela-pg-[0-9]+",condition="true"}) or vector(0)) < 3
           for: 10m
           labels: {severity: warning}
           annotations:
