@@ -1,16 +1,5 @@
 # The TLS ingress is the external endpoint. Only the authenticated proxy
 # listens on the pod network. Local registry storage stays on loopback.
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: kaniko-registry-data
-  namespace: sandman
-spec:
-  accessModes: [ReadWriteOnce]
-  resources:
-    requests:
-      storage: 50Gi
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:

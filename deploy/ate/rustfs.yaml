@@ -8,18 +8,6 @@
 # The bucket name here must match BUCKET_NAME at install time; snapshots are
 # addressed internally as gs://<bucket>/<prefix> regardless of backend.
 apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: rustfs-data
-  namespace: ate-system
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 20Gi
----
-apiVersion: v1
 kind: Service
 metadata:
   name: rustfs
