@@ -42,6 +42,8 @@ metadata:
   name: rustfs
   namespace: ate-system
 spec:
+  strategy:
+    type: Recreate
   replicas: 1
   selector:
     matchLabels:
@@ -49,8 +51,35 @@ spec:
   template:
     metadata:
       labels:
+        storage.miladyos.io/gate: enabled
         app: rustfs
     spec:
+      initContainers:
+      - name: wait-for-longhorn
+        image: busybox:1.36
+        command:
+        - sh
+        - -ec
+        - |
+          echo "Waiting for healthy Longhorn volumes"
+          until [ "$(cat /signal/ready)" = "$POD_UID" ]; do sleep 3; done
+          echo "Longhorn volumes ready"
+        env:
+        - name: POD_UID
+          valueFrom:
+            fieldRef: {fieldPath: metadata.uid}
+        volumeMounts:
+        - {name: longhorn-signal, mountPath: /signal, readOnly: true}
+        resources:
+          requests: {cpu: 5m, memory: 4Mi}
+          limits: {memory: 16Mi}
+        securityContext:
+          runAsUser: 65532
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          seccompProfile: {type: RuntimeDefault}
+          capabilities: {drop: [ALL]}
       securityContext:
         runAsUser: 10001
         runAsGroup: 10001
@@ -81,9 +110,15 @@ spec:
         - name: data
           mountPath: /data
       volumes:
+      - name: longhorn-signal
+        downwardAPI:
+          items:
+          - path: ready
+            fieldRef:
+              fieldPath: metadata.annotations['storage.miladyos.io/ready']
       - name: data
         persistentVolumeClaim:
-          claimName: rustfs-data
+          claimName: rustfs-data-v2
 ---
 apiVersion: batch/v1
 kind: Job
@@ -126,3 +161,15 @@ spec:
           done
           echo "timed out waiting for rustfs"
           exit 1
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rustfs-data-v2
+  namespace: ate-system
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-critical
+  resources:
+    requests:
+      storage: 20Gi

@@ -4,6 +4,7 @@
 defaultSettings:
   # New PVCs inherit the two-replica standard tier from Argo CD.
   defaultReplicaCount: 2
+  concurrentReplicaRebuildPerNodeLimit: 1
   replicaSoftAntiAffinity: false
   replicaAutoBalance: best-effort
   # Recreate workload pods when their node is gone instead of leaving them

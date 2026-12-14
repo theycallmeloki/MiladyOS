@@ -45,9 +45,36 @@ spec:
   template:
     metadata:
       labels:
+        storage.miladyos.io/gate: enabled
         app: postgres-clean
         role: postgres-primary
     spec:
+      initContainers:
+      - name: wait-for-longhorn
+        image: busybox:1.36
+        command:
+        - sh
+        - -ec
+        - |
+          echo "Waiting for healthy Longhorn volumes"
+          until [ "$(cat /signal/ready)" = "$POD_UID" ]; do sleep 3; done
+          echo "Longhorn volumes ready"
+        env:
+        - name: POD_UID
+          valueFrom:
+            fieldRef: {fieldPath: metadata.uid}
+        volumeMounts:
+        - {name: longhorn-signal, mountPath: /signal, readOnly: true}
+        resources:
+          requests: {cpu: 5m, memory: 4Mi}
+          limits: {memory: 16Mi}
+        securityContext:
+          runAsUser: 65532
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          seccompProfile: {type: RuntimeDefault}
+          capabilities: {drop: [ALL]}
       terminationGracePeriodSeconds: 60
       containers:
       - name: postgres
@@ -87,9 +114,15 @@ spec:
         - name: data
           mountPath: /var/lib/postgresql/data
       volumes:
+      - name: longhorn-signal
+        downwardAPI:
+          items:
+          - path: ready
+            fieldRef:
+              fieldPath: metadata.annotations['storage.miladyos.io/ready']
       - name: data
         persistentVolumeClaim:
-          claimName: postgres-clean-data
+          claimName: postgres-clean-data-v2
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -101,3 +134,15 @@ spec:
   selector:
     matchLabels:
       app: postgres-clean
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-clean-data-v2
+  namespace: ate-system
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-critical
+  resources:
+    requests:
+      storage: 20Gi
