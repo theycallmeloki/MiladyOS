@@ -52,6 +52,12 @@ if ! kubectl -n clive get secret clive-tela-secrets -o json | jq '{apiVersion,ki
 fi
 touch "$writer"
 if [[ ${1:-} != --tela-only ]]; then
+  mm_primary=$(kubectl -n clive get cluster.postgresql.cnpg.io mattermost-pg -o jsonpath='{.status.currentPrimary}') || mm_primary=
+  if [[ "$mm_primary" =~ ^mattermost-pg-[0-9]+$ ]]; then
+    capture mattermost.dump kubectl -n clive exec "$mm_primary" -c postgres -- pg_dump -Fc -Z0 --no-acl --no-owner -d mattermost
+  else
+    partial=1
+  fi
   capture baserow.dump kubectl -n clive exec deploy/baserow -c baserow -- su postgres -s /bin/sh -c 'pg_dump -Fc -Z0 baserow'
   capture mlflow.dump kubectl -n default exec mlflow-postgres-0 -c postgres -- sh -ec 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -Z0'
   capture ate.dump kubectl -n ate-system exec postgres-clean-0 -c postgres -- sh -ec 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -Z0'

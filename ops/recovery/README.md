@@ -23,8 +23,8 @@ For another PostgreSQL service, start from Clivetech/charts deploy/tela/tela-pg.
 
 The workstation must be awake with a stable LAN address and adequate free space. The jobs run under the local account via cron. The installed scripts and rclone live in ~/.local/lib/miladyos-recovery. The configuration directory ~/.config/miladyos-recovery holds restic.key, rclone.conf, s3.key, server.key and server.crt. Keep an encrypted offline copy of the configuration and an independent copy of the backup data. Losing the keys prevents recovery. Never commit them. Renew the TLS certificate before expiry and re-seal the Longhorn secret with the new trust certificate.
 
-- At 00:13, 06:13, 12:13 and 18:13 workstation time, backup captures Talos etcd, Tela and its application secrets, Baserow, MLflow and ATE. Full sets retain seven days plus 30 daily snapshots. A partial set exits with an error and does not advance last-backup. Cutover archives are retained separately.
-- Sunday at 04:20 verify checks restic and restores the latest complete Tela dump to an isolated temporary Docker instance, queries the wiki and prunes unreferenced data.
+- At 00:13, 06:13, 12:13 and 18:13 workstation time, backup captures Talos etcd, Tela and its application secrets, Mattermost, Baserow, MLflow and ATE. Full sets retain seven days plus 30 daily snapshots. A partial set exits with an error and does not advance last-backup. Cutover archives are retained separately.
+- Sunday at 04:20 verify checks restic and restores the latest complete Tela and Mattermost dumps to an isolated temporary Docker instance, queries the wiki and prunes unreferenced data.
 - Cron starts the TLS S3 service with a singleton lock. Longhorn backs up default-group volumes at 20:30 UTC with one concurrent job and retains 14 backups per volume. Check individual Backup objects after each run. The workstation is also subject to power loss.
 - Check ~/.local/state/miladyos-recovery for logs and UTC success timestamps. Cron skips runs while the workstation is off. Monitor free space on the home filesystem. Logical backups require 12 GiB free at start.
 
@@ -65,3 +65,11 @@ These controls leave existing pods and replicas in place. DaemonSets and explici
 kubectl uncordon talos-koo-1jr
 kubectl -n longhorn-system patch nodes.longhorn.io talos-koo-1jr --type merge -p '{"spec":{"allowScheduling":true}}'
 ```
+
+## Restore Clive chat
+
+Each scheduled snapshot includes mattermost.dump. It contains users, channels, messages, server configuration and keys. Treat it as sensitive. Uploaded files and avatars are stored separately in the mattermost-files Longhorn claim. Its nightly backups can lag the database dump. Use recovery points close together and verify attachments after a restore.
+
+Keep Mattermost scaled down through Git while restoring. Use an isolated, empty PostgreSQL 17 database owned by mattermost with pg_trgm and unaccent installed by the administrator. Follow the Tela archive extraction procedure above and substitute mattermost.dump, the mattermost database and role. Restore the file backup to a new longhorn-critical claim. Validate the restored database and files before switching the application. Keep the original copies until verification is complete.
+
+The charts repository documents the startup checks. The weekly test restores the database and checks for an active admin, Clive team, Town Square and saved configuration. It does not restore the file volume. The two database restore tests share a 36 GiB tmpfs ceiling on the workstation. Review available RAM and test capacity as the databases grow.

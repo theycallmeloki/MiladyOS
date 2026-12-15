@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore the newest scheduled Tela archive on a network-isolated, throwaway DB.
+# Restore the newest scheduled Tela and Mattermost archives on a network-isolated, throwaway DB.
 set -euo pipefail
 umask 077
 export PATH="$HOME/.local/bin:$HOME/bin:/usr/local/bin:/usr/bin:/bin"
@@ -10,7 +10,7 @@ exec 9>"$state/backup.lock"
 flock -w 1800 9
 restic check
 image=pgvector/pgvector@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
-cid=$(docker run --rm --network none -d --tmpfs /var/lib/postgresql/data:rw,size=2g \
+cid=$(docker run --rm --network none -d --tmpfs /var/lib/postgresql/data:rw,size=36g \
   -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=tela "$image")
 trap 'docker stop -t 10 "$cid" >/dev/null' EXIT
 for i in {1..60}; do
@@ -21,5 +21,15 @@ restic dump --tag scheduled latest /tela.dump |
   docker exec -i "$cid" pg_restore -U postgres -d tela --exit-on-error --no-owner --no-acl
 docker exec "$cid" psql -U postgres -d tela -v ON_ERROR_STOP=1 -Atc \
  'SELECT count(*) FROM pages; SELECT count(*) FROM spaces; SELECT count(*) FROM users; SELECT extversion FROM pg_extension WHERE extname=$$vector$$;'
+docker exec "$cid" createdb -U postgres mattermost
+restic dump --tag scheduled latest /mattermost.dump |
+  docker exec -i "$cid" pg_restore -U postgres -d mattermost --exit-on-error --no-owner --no-acl
+# Check restored records without logging any personal information or messages.
+docker exec "$cid" psql -U postgres -d mattermost -v ON_ERROR_STOP=1 -Atc \
+ "SELECT EXISTS (SELECT FROM teams WHERE name='clive' AND deleteat=0)
+     AND EXISTS (SELECT FROM users WHERE roles LIKE '%system_admin%' AND deleteat=0)
+     AND EXISTS (SELECT FROM channels WHERE name='town-square' AND deleteat=0)
+     AND EXISTS (SELECT FROM configurations);" | grep -qx t
+echo "Mattermost restore checks passed"
 date -u +%FT%TZ >"$state/last-restore"
 restic prune --max-repack-size 1G

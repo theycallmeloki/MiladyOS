@@ -19,6 +19,12 @@ spec:
           labels: {severity: warning}
           annotations:
             summary: Fewer than three Tela PostgreSQL instances are ready
+        - alert: MattermostDatabaseReplicaMissing
+          expr: (sum(kube_pod_status_ready{namespace="clive", pod=~"mattermost-pg-[0-9]+",condition="true"}) or vector(0)) < 3
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: Fewer than three Mattermost PostgreSQL instances are ready
         - alert: LonghornReadinessUnavailable
           expr: kube_deployment_status_replicas_available{namespace="metacontroller",deployment="longhorn-readiness"} == 0 or kube_statefulset_status_replicas_ready{namespace="metacontroller",statefulset="metacontroller"} == 0
           for: 5m
