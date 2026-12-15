@@ -50,3 +50,18 @@ pg_restore -L toc --single-transaction --exit-on-error --no-owner --no-acl --rol
 ```
 
 Compare pages, spaces, users, files and sequences. Confirm replication before pointing the backend at the new secret. Keep writes paused while switching. After writes resume, the retired database is stale. Reconcile new records before any rollback. Remove temporary plaintext files after verification.
+
+## Temporary worker quarantine
+
+On 2026-12-15 we excluded x8604 (VM 104, talos-koo-1jr) after repeated disk read errors. Kubernetes stores the cordon on the Node. Longhorn stores the placement block on its own Node resource. Neither object belongs to an Argo CD application. Check both after a node replacement or re-registration.
+
+```sh
+ops/recovery/check-quarantine talos-koo-1jr
+```
+
+These controls leave existing pods and replicas in place. DaemonSets and explicitly bound pods may still run there. Before powering off the host, review the listed dependencies and verify healthy copies elsewhere. Only restore scheduling after the replacement disk and its storage path have passed checks. Confirm the node identity first.
+
+```sh
+kubectl uncordon talos-koo-1jr
+kubectl -n longhorn-system patch nodes.longhorn.io talos-koo-1jr --type merge -p '{"spec":{"allowScheduling":true}}'
+```

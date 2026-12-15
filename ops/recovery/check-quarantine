@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Read-only check of both scheduling controls and remaining worker dependencies.
+set -euo pipefail
+node=${1:?Supply the Kubernetes node name}
+kubectl get node "$node" -o json | jq -e '.spec.unschedulable == true' >/dev/null ||
+  { echo "Kubernetes cordon missing or unverifiable on $node" >&2; exit 1; }
+kubectl -n longhorn-system get nodes.longhorn.io "$node" -o json |
+  jq -e '.spec.allowScheduling == false' >/dev/null ||
+  { echo "Longhorn placement block missing or unverifiable on $node" >&2; exit 1; }
+echo "Both scheduling blocks are present on $node."
+echo "Running replicas still using this worker"
+kubectl -n longhorn-system get replicas.longhorn.io -o json |
+  jq -r --arg n "$node" '.items[] | select(.spec.nodeID==$n and .status.currentState=="running") | .spec.volumeName'
+echo "Pods still assigned to this worker"
+kubectl get pods -A --field-selector "spec.nodeName=$node,status.phase!=Succeeded,status.phase!=Failed" -o custom-columns=NS:.metadata.namespace,POD:.metadata.name --no-headers
