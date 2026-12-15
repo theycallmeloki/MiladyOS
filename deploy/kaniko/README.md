@@ -2,7 +2,7 @@
 
 Use `miladyosregistry.transparentlyrotatableproxy.site` over HTTPS. The registry
 Service is internal. The previous plaintext MetalLB endpoint has been retired.
-The Clive registry has separate credentials.
+Other registries use separate credentials.
 
 ## Access
 
