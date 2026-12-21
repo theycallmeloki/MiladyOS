@@ -136,7 +136,7 @@ spec:
                   name: ax-postgres-app
                   key: password
             - name: AX_RUNNER_VOLUME_IMAGE
-              value: "miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-runner-volume@sha256:06fddbf143a445983ce0b8064ed7cb7c48cdf043cbc1be2d72a66538df91a279"
+              value: "miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-runner-volume:v0.4.0-rc3-omp@sha256:4fab1cf094193b3ad6d9168b8f86c24fe4376fcbecda563576c89856bd36ff85"
           ports:
             - containerPort: 8080
               name: http

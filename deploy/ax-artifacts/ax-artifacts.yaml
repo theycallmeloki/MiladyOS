@@ -51,7 +51,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ax-artifacts
-          image: miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-artifacts:v0.1.0@sha256:174d0d0b00fe83c179280be296ee4121e36780d799b71d129676d8d6faf21f94
+          image: miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-artifacts:v0.1.1@sha256:800b4a06ebcb39329ed677114c23262d98976bf086d1ab22c2c46315cf894471
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
