@@ -4,23 +4,25 @@ Operator-facing runbook for bringing ax up on Agent Substrate and proving it
 end to end. It is the checkable companion to
 [`deploy/ate/README.md`](../ate/README.md), which covers the install order.
 
-**Status: control plane and sample-task path verified 2026-12-20.** The
-2026-11-24 degraded state was recovered by migrating AX PostgreSQL to a
-three-instance CloudNativePG cluster on `longhorn-critical`, rebuilding the
-rc.1 images (the previous registry digests were absent), granting the global
-AX access policy, adding the `ax-server-runner` Service/NetworkPolicy on
-`:8081`, and giving atelet private-registry pull credentials. `simple-task` and
-two concurrent command tasks ran under gVisor and returned their completed
-output on 2026-12-20. The OMP + Beads agent-task path is still not qualified;
-see the remaining-work notes in section 5.
+**Status: AX v0.4.0-rc.3 control plane and artifact holder live; OMP + Beads
+artifact upload and host promotion verified 2026-12-21.** The 2026-11-24
+degraded state was recovered by migrating AX PostgreSQL to a three-instance
+CloudNativePG cluster on `longhorn-critical`, rebuilding the control-plane
+images, granting the global AX access policy, and giving atelet
+private-registry pull credentials. The control plane is now rc.3 with a custom
+runner-volume image that uploads task artifacts in `OnCommandExit` to the
+authenticated `ax-artifacts` holder. OMP + Beads runs are scheduled from the
+pemqual repository; production promotion and human review remain outside this
+runbook.
 
 Pinned components:
 
 | Component | Revision | Reference |
 |---|---|---|
-| Kubernetes | **1.36+** required by ax rc.1 | `spec.stubPKCS10Request` does not exist before 1.36 |
+| Kubernetes | **1.36+** (cluster runs 1.36) | v1.0.1 Substrate requires the certificate APIs; see section 0 |
 | Substrate | `v1.0.1` (tag commit `20778a6d`) | upstream `ghcr.io/agent-substrate/substrate:<component>:v1.0.1` |
-| ax | tag `v0.4.0-rc.1` | `ax-images/ax-server@sha256:046628e2…`, `ax-images/ax-task-runner@sha256:df34ff64…` |
+| ax | tag `v0.4.0-rc.3` | `ax-images/ax-server@sha256:2beeb037…`, custom `ax-images/ax-runner-volume:v0.4.0-rc3-omp@sha256:4fab1cf0…` |
+| artifacts | custom `v0.1.1` | `ax-images/ax-artifacts:v0.1.1@sha256:800b4a06…` |
 
 Keep the digests pinned. A tag in the local registry can be moved; a digest
 cannot, and the Task API requires a digest-pinned image.
@@ -102,8 +104,9 @@ check() {
   got=$(docker pull "$REG/ax-images/$img@$digest" | awk '/^Digest:/ {print $2}')
   printf '%s: pinned=%s served=%s\n' "$img" "$digest" "${got:-<missing>}"
 }
-check ax-server sha256:046628e29367b1a36f373e1a9d4727c2d0c168dca7395f2d4da124d0c4e0870a
-check ax-task-runner sha256:df34ff6475de9d7e7c79bd70fd86d2add35dda5fca4b8a3888cda4d3051311cc
+check ax-server sha256:2beeb0377c130cafcb5a41db7c4e5ddb4d4a5831424b09cb5f2b0ec7e2e5be40
+check ax-runner-volume sha256:4fab1cf094193b3ad6d9168b8f86c24fe4376fcbecda563576c89856bd36ff85
+check ax-artifacts sha256:800b4a06ebcb39329ed677114c23262d98976bf086d1ab22c2c46315cf894471
 ```
 
 Each line must print the same digest twice. A 404 or a different digest means
@@ -199,8 +202,10 @@ kubectl -n ax-system get --raw \
 ```
 
 Expect `ax-server` Ready, `Cluster/ax-postgres` showing `3/3` Ready and
-`Cluster in healthy state`, Services `ax-server` (`:8080`, `:9090`) and
-`ax-server-runner` (`:8081`), and no `ImagePullBackOff`. The old
+`Cluster in healthy state`, Service `ax-server` (`:8080`, `:9090`), and
+`ax-artifacts` Ready on `:8080` with its Service/Ingress and PVC bound, and no
+`ImagePullBackOff`. rc.3 uses a runner-volume mount at `/opt/ax/ax-runner` and
+does not expose the legacy `ax-server-runner` `:8081` service. The old
 `Secret/ax-postgres` and NFS-backed StatefulSet are gone; the CNPG-generated
 `ax-postgres-app` Secret supplies the database password. The historical
 `ax-postgres-data-nfs` PVC/PV remain retained but are not mounted. The PDB must
@@ -225,6 +230,28 @@ Log lines to expect/act on:
 - `substrate unavailable` / `Unauthenticated` / `lacks "can_create_atespace"` —
   the Substrate endpoint, token audience, CA bundle, or
   `ax-access-policy.yaml` is wrong; check section 1 before touching ax.
+
+### Artifact holder (`ax-artifacts`)
+
+The artifact holder is ArgoCD-managed from `deploy/ax-artifacts/` via
+`deploy/argocd-apps/apps/ax-artifacts.yaml`. It stores uploaded runs on the
+`ax-artifacts-data` PVC (`longhorn-standard`, 1Gi) and is exposed at
+`https://ax-artifacts.transparentlyrotatableproxy.site`. Credentials are
+manually managed in `ax-system/ax-artifacts-auth` (labels
+`ax.io/credential=true`), with keys `upload-token` (write-only Bearer token
+used by the Gateway) and `view-password` (viewer Basic auth for the browser,
+JSON list, downloads, and delete). Never commit or print either value.
+
+```bash
+kubectl -n ax-system get deploy,pvc,ingress ax-artifacts
+kubectl -n ax-system get secret ax-artifacts-auth --show-labels
+curl -fsS https://ax-artifacts.transparentlyrotatableproxy.site/healthz
+kubectl -n argocd get application ax-artifacts
+```
+
+The uploaded file allowlist is `change.bundle`, `manifest.json`,
+`status.json`, `patch`, and `patch.sha256`. Task uploads use `PUT` with Bearer
+auth; viewers use Basic auth on `/`, `/v1/artifacts`, and run downloads.
 
 ## 3. Post-upgrade evidence (the actual acceptance)
 
@@ -264,14 +291,17 @@ actors on one worker during the 2026-12-20 check. Scale
 `WorkerPool/gvisor-workers` and ensure worker nodes have the
 `ate.dev/substrate-version=v1.0.1` label for more capacity.
 
-For one-shot tasks, set `spec.commands`. On exit, rc.1 records
-`status.outcome.output` (the `AX_OUTPUT_FILE` contents, or the stdout/stderr
-tail, capped at 64 KiB) and `ax describe task <name>` prints it under
-`Outcome`/`Output`; `ax get task <name>` exposes the raw YAML. The actor log is
-also available through `kubectl ate logs actor <actor> -a default
---source=containers`. There is no artifact/patch copy API in rc.1: keep the
-machine-readable summary under 64 KiB in `AX_OUTPUT_FILE`, or deliver code via
-commit/push; a larger patch remains on the workspace volume only.
+For one-shot tasks, set `spec.commands`. On rc.3 a Task intentionally stays
+`TASK_STATE_RUNNING` after its command exits and does not expose a
+`status.outcome`; the sandbox is kept inspectable until deleted or suspended.
+The OMP + Beads Task writes `/workspace/.ax/change.bundle` and
+`manifest.json` and the custom runner uploads them, followed by `status.json`,
+to the artifact holder in `OnCommandExit`. Host tooling polls
+`status.json`/`manifest.json` for completion and promotes the verified bundle
+with `pemqual/scripts/ax_promote.py`. The actor log is still available through
+`kubectl ate logs actor <actor> -a default --source=containers`. The historical
+rc.1 `status.outcome.output`/64 KiB behavior described in older notes no longer
+applies to the rc.3 lane.
 
 `uname -r` reporting `4.19.0-gvisor` is the proof the workload is inside a
 gVisor sandbox, not the host kernel. If `ax ssh` fails while the task is
@@ -281,10 +311,10 @@ connection on port 80 is the dead router fallback. Neither is fixed by
 applying the manifests again.
 
 If `WorkspaceReady=False` with reason `Initializing`, read
-[the rc.1 behavior below](#4-ax-rc1-workspace-behavior) before calling it a
-regression.
+[the historical rc.1 behavior below](#4-historical-ax-rc1-workspace-behavior)
+before calling it a regression.
 
-## 4. AX rc.1 workspace behavior
+## 4. Historical AX rc.1 workspace behavior
 
 These are properties of the pinned images (upstream tag `v0.4.0-rc.1`), not of
 the operator's Task YAML alone.
@@ -353,7 +383,41 @@ runbook's evidence is the only acceptance signal.
 
 ## 5. Blocker notes and recovery status
 
-### 2026-12-20 bring-up result and remaining work
+### 2026-12-21 rc.3 upgrade and artifact handoff
+
+- Rebuilt `ax-server` from `v0.4.0-rc.3` with `CGO_ENABLED=0` for the Alpine
+  runtime and pinned `ax-server@sha256:2beeb037…`; `AX_RUNNER_VOLUME_IMAGE`
+  points at the custom runner volume `ax-runner-volume@sha256:4fab1cf0…`.
+  The legacy `:8081` listener/service is not part of rc.3.
+- Deployed `ax-artifacts` v0.1.1 (`sha256:800b4a06…`) from
+  `deploy/ax-artifacts/` as ArgoCD application `ax-artifacts`; it is Synced
+  and Healthy, TLS is Ready, and the PVC is bound.
+- Created `ax-system/ax-artifacts-auth` with `ax.io/credential=true`; the
+  Gateway rule injects `Bearer ` + `upload-token` only for the artifact host.
+- Verified the rc.3 Task-stays-Running semantics: completion is signalled by
+  `status.json`; synthetic run `pemqual-ax-artifact-2` uploaded bundle,
+  manifest, and status, the scheduler reported `TASK_STATE_COMPLETED`, and
+  `ax_promote.py` applied commit `355c4e62…` and passed 48 host tests.
+
+Resolved by the 2026-12-21 rc.3 upgrade:
+
+- Built and pinned the OMP + Beads task image (`ax-images/ax-omp-bd`, including
+  Go 1.26.5, bd 1.3.4, the dispatcher and bundled evidence fallback) and the
+  custom rc.3 runner volume (`ax-runner-volume:v0.4.0-rc3-omp`) with
+  `OnCommandExit` artifact upload.
+- Gateway `pemqual-issue-egress` allows LiteLLM, GitHub, Go module hosts, and
+  `ax-artifacts.transparentlyrotatableproxy.site` with credential injection
+  from labelled `ax-system` Secrets.
+- Deployed the authenticated `ax-artifacts` holder (PVC, Service, Ingress,
+  TLS, ArgoCD app) and verified a synthetic pemqual run: bundle + manifest +
+  status uploaded, host scheduler completed, and `scripts/ax_promote.py`
+  applied and revalidated the commit in a fresh worktree.
+- Remaining outside this runbook: human review/merge of promoted Beads,
+  production rollout criteria, and approval for confidential Bead payloads.
+  The old `milady-improve.yaml`/`sandman-mcp.yaml` examples remain rc.0-era
+  historical files and are not part of the active OMP + Beads lane.
+
+### 2026-12-20 rc.1 bring-up result (historical)
 
 Verified live:
 
@@ -374,25 +438,10 @@ Verified live:
 - `simple-task` (`uname -a` -> `Linux actor 4.19.0-gvisor ...`) and two
   parallel command tasks completed and returned `status.outcome.output`.
 
-Still required before parallel Beads work:
-
-- Build/pin an rc.1-compatible OMP + Beads task image. The existing
-  `pemqual/scripts/ax-omp-bd` recipe targets a non-existent
-  `./cmd/ax-runner`/`/usr/local/bin/ax-runner`; rc.1 uses
-  `/usr/local/bin/ax-task-runner` (`cmd/ax-task-runner`), so reconcile the
-  build and pin the digest. The MiladyOS `milady-improve.yaml` and
-  `sandman-mcp.yaml` examples still use rc.0-style fields and a
-  `command`/`workspaces` schema rejected by rc.1, and invoke
-  `/usr/local/bin/antigravity_bootstrap.py` with an egress MITM CA that the
-  upstream-derived rebuilt task-runner image does not include.
-- Create or verify Gateway rules/secrets for LiteLLM and GitHub credential
-  injection; the existing `ax-system` credential Secrets are labelled
-  `ax.io/credential=true` and the `default` atespace is allowed, but the
-  example credentialUri names/keys must match the actual Secrets.
-- Choose full-output handling: rc.1 caps `status.outcome.output` at 64 KiB and
-  has no artifact/patch copy API. A completed actor can be inspected with
-  `ax describe`/`ax get task` and `kubectl ate logs`, but patch bytes remain on
-  the workspace volume unless written into the summary or pushed by the task.
+The rc.1-era parallel Beads blockers (task-image pin, Gateway credential
+rules, artifact handling) were resolved by the rc.3 upgrade above. The
+`milady-improve.yaml`/`sandman-mcp.yaml` examples remain rc.0-era historical
+files outside the active lane.
 
 ### Historical state (2026-11-24)
 
