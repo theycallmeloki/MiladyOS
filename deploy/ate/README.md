@@ -129,13 +129,22 @@ Current digests (all built from ax `v0.4.0-rc.1`):
 
 | Image | Digest |
 |---|---|
-| `ax-images/ax-server` | `sha256:62cb6d44debdf00307c8046da70c94d950a38e1a7d97037847a30aa262e67f79` |
-| `ax-images/ax-task-runner` | `sha256:a7fa1dfd2d8da76e8a6b7eb305338479d3b5c00e1ca48056c9a1da69bf21dadd` |
+| `ax-images/ax-server` | `sha256:046628e29367b1a36f373e1a9d4727c2d0c168dca7395f2d4da124d0c4e0870a` |
+| `ax-images/ax-task-runner` | `sha256:df34ff6475de9d7e7c79bd70fd86d2add35dda5fca4b8a3888cda4d3051311cc` |
 
 `deploy/ax/ax-system.yaml` pins ax-server; `AX_DEFAULT_TASK_IMAGE` there pins
 the task-runner, and the task examples (`simple-task.yaml`,
 `milady-improve.yaml`, `sandman-mcp.yaml`) pin it themselves because a Task
 image must be digest-pinned.
+
+The 2026-12-20 rebuild used a temporary context from tag `v0.4.0-rc.1`
+(commit `2701b10`) with the derived golang-build Dockerfiles. AX's
+`.dockerignore` lists `ax`, `ax-server`, and `ax-task-runner`; those patterns
+also exclude `cmd/ax-server` and `cmd/ax-task-runner`, so remove them in the
+build context. The previous registry digests were absent after the registry
+storage move. These upstream-derived images contain only the rc.1 task-runner
+binary, not the older custom `antigravity_bootstrap.py` or the egress MITM CA;
+agent-task examples that use those require a separate task-image build.
 
 ax at `v0.4.0-rc.1` keeps its state in PostgreSQL (`--store`, `ax-postgres`) and
 no longer uses Redis — the Redis Streams queue was removed upstream. Tasks set
@@ -196,6 +205,27 @@ which reads them anonymously from the public gVisor releases bucket.
 - **Actors have no egress until you grant it.** The egress gateway enforces
   `EgressPolicy`: an actor without a policy cannot reach anything, including a
   model API.
+- **atelet needs an explicit private-registry credential provider.**
+  `atelet` pulls task images through its own OCI cache, not containerd, and the
+  bare-cluster patch removes the GKE credential-provider flags Talos cannot
+  use. Private task images therefore fail with `401 Unauthorized` unless
+  `atelet` is pointed at a credential provider for the registry. The repeatable
+  source, config, image digest, and atelet patch live in
+  [ax-registry-credprovider/README.md](ax-registry-credprovider/README.md);
+  re-apply the patch after any Substrate installer run that rewrites the
+  atelet DaemonSet.
+- **AX PostgreSQL uses CloudNativePG on `longhorn-critical`.** The old
+  single-instance NFS StatefulSet was replaced by a three-instance synchronous
+  `Cluster/ax-postgres` using generated app credentials
+  (`ax-postgres-app`). The historical `truenas-ax-postgres` /
+  `ax-postgres-data-nfs` objects remain retained but are not mounted; the NFS
+  claim did not finish mounting during the recovery check and its old data was
+  not migrated.
+- **AX rc.1 needs the internal runner Service.** Task runners claim assignments
+  and report output through `ax-server-runner.ax-system.svc.cluster.local:8081`,
+  which only Substrate's egress gateway may reach. Without that Service and the
+  `ax-server` NetworkPolicy, tasks can provision but never claim, `spec.debug`
+  guest services stay disabled, and `ax ssh` fails.
 - **The installer rewrites `ate-api-authentication` when it changes shape.**
   Since rc.3 the installer removes the `actorIdentityJWTProvider` key from the
   schema and regenerates the ConfigMap without `certificateAuthorityFile` /
@@ -226,7 +256,9 @@ kubectl apply -f deploy/ate/truenas-postgres.yaml
 This creates static PV/PVC pairs `truenas-ate-postgres` /
 `postgres-data-nfs` and `truenas-ax-postgres` /
 `ax-postgres-data-nfs`. The PVCs must be mounted by the PostgreSQL workloads;
-they do not replace the Longhorn StorageClass for other PVCs.
+they do not replace the Longhorn StorageClass for other PVCs. AX PostgreSQL no
+longer uses `ax-postgres-data-nfs`: it runs as CNPG on `longhorn-critical`, and
+the old NFS claim is retained only as a historical/rollback object.
 
 ## Verify
 
@@ -237,12 +269,13 @@ availability, Substrate v1.0.1 health, and the evidence to capture — is in
 ```bash
 # control plane + worker pool
 kubectl -n ate-system get deploy,sts,ds,workerpools
-kubectl -n ate-system get pods          # no ImagePullBackOff; atelet 4/4
-kubectl -n ax-system get pods           # ax-server + ax-postgres
+kubectl -n ate-system get pods          # no ImagePullBackOff; atelet ready
+kubectl -n ax-system get cluster,pods   # ax-postgres 3/3 Ready + ax-server
 
 # an actor actually running under gVisor
 ax apply -f deploy/ax/simple-task.yaml
-ax get tasks                      # expect PHASE=Running and a WORKER-IP
+ax resume task simple-task        # apply creates the actor suspended on rc.1
+ax get tasks                      # expect State=Working
 ax describe task simple-task      # expect Ready=True, WorkspaceReady=True
 ax ssh simple-task -- uname -a    # expect: Linux ... 4.19.0-gvisor ...
 ax ssh simple-task -- ls -la /workspace

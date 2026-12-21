@@ -1,15 +1,16 @@
 # ax control plane (Agent Executor) — ax-system.
 #
 # Derived from google/ax deploy/ax-server.yaml + deploy/postgres.yaml at
-# v0.4.0-rc.1 with these changes for this cluster:
+# v0.4.0-rc.3 with these changes for this cluster:
 #   - image pinned to the digest the in-cluster kaniko Job pushed to our registry
 #   - ax-server flags/env for our object store and Substrate endpoint
-#   - the dev-only PostgreSQL password fixed in a Secret instead of `make
-#     deploy-postgres` generating one
+#   - ax-server mounts the custom rc.3 runner volume whose OnCommandExit hook
+#     uploads OMP evidence bundles to the artifact holder service
+#   - PostgreSQL runs as a three-instance synchronous CloudNativePG cluster on
+#     longhorn-critical storage instead of the old single NFS StatefulSet
 #
-# ax at v0.4.0-rc.1 stores task/workflow state in PostgreSQL and no longer needs
-# Redis: the Redis Streams queue and its controller were removed upstream, so
-# the ax-redis Deployment/Service this file used to carry are gone.
+# ax at v0.4.0-rc.3 stores task/workflow state in PostgreSQL and no longer needs
+# Redis: the Redis Streams queue and its controller were removed upstream.
 #
 # Depends on: deploy/ate/namespaces.yaml (creates ax-system) and a running
 # Substrate control plane in ate-system.
@@ -21,18 +22,8 @@ metadata:
     # Admitted through ate-api-server's ingress NetworkPolicy.
     ate.dev/api-access: "true"
 ---
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ax-postgres
-  namespace: ax-system
-type: Opaque
-stringData:
-  # Dev cluster only; upstream's `make deploy-postgres` generates a random one.
-  password: ax-dev-postgres
----
-apiVersion: apps/v1
-kind: StatefulSet
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
 metadata:
   name: ax-postgres
   namespace: ax-system
@@ -40,78 +31,29 @@ metadata:
     app.kubernetes.io/name: ax-postgres
     app.kubernetes.io/part-of: ax
 spec:
-  replicas: 1
-  serviceName: ax-postgres
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: ax-postgres
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: ax-postgres
-    spec:
-      # Give Postgres time for a clean shutdown checkpoint.
-      terminationGracePeriodSeconds: 60
-      containers:
-        - name: postgres
-          image: postgres:17-alpine
-          env:
-            - name: POSTGRES_USER
-              value: ax
-            - name: POSTGRES_DB
-              value: ax
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: ax-postgres
-                  key: password
-            # A subdirectory, because the volume root may contain lost+found.
-            - name: PGDATA
-              value: /var/lib/postgresql/data/pgdata
-          ports:
-            - containerPort: 5432
-              name: postgres
-          readinessProbe:
-            exec:
-              command: ["pg_isready", "-U", "ax", "-d", "ax"]
-            periodSeconds: 5
-          resources:
-            requests:
-              cpu: 100m
-              memory: 256Mi
-            limits:
-              cpu: 1000m
-              memory: 1Gi
-          volumeMounts:
-            - name: data
-              mountPath: /var/lib/postgresql/data
-  volumeClaimTemplates:
-    - metadata:
-        name: data
-        labels:
-          app.kubernetes.io/name: ax-postgres
-          app.kubernetes.io/part-of: ax
-      spec:
-        accessModes: ["ReadWriteOnce"]
-        resources:
-          requests:
-            storage: 10Gi
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: ax-postgres
-  namespace: ax-system
-  labels:
-    app.kubernetes.io/name: ax-postgres
-    app.kubernetes.io/part-of: ax
-spec:
-  ports:
-    - port: 5432
-      targetPort: 5432
-      name: postgres
-  selector:
-    app.kubernetes.io/name: ax-postgres
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie@sha256:034bc0737e924b25221dacf499905f5775f4a5bcfc97e39558180bfad345b758
+  bootstrap:
+    initdb:
+      owner: ax
+      database: ax
+      dataChecksums: true
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: 1, memory: 1Gi}
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+      failoverQuorum: true
+  storage:
+    storageClass: longhorn-critical
+    size: 10Gi
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -141,6 +83,15 @@ roleRef:
   kind: ClusterRole
   name: ax-server
 ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ax-otel-config
+  namespace: ax-system
+data:
+  OTEL_TRACES_EXPORTER: none
+  OTEL_METRICS_EXPORTER: prometheus
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -164,31 +115,33 @@ spec:
         - name: kaniko-registry-pull
       containers:
         - name: ax-server
-          image: miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-server@sha256:62cb6d44debdf00307c8046da70c94d950a38e1a7d97037847a30aa262e67f79
+          image: miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-server@sha256:30f0a036fc15a20f3c6fb2483577b0f012c3c2b149857d58e217ccac573ef9ba
           imagePullPolicy: IfNotPresent
           args:
             - "--addr=:8080"
-            - "--store=postgres://ax@ax-postgres.ax-system.svc.cluster.local:5432/ax?sslmode=disable"
+            - "--store=postgres://ax@ax-postgres-rw.ax-system.svc.cluster.local:5432/ax?sslmode=disable"
             - "--substrate-endpoint=api.ate-system.svc.cluster.local:443"
             - "--substrate-authority=api.ate-system.svc"
             - "--substrate-token-file=/var/run/secrets/ateapi/token"
             - "--substrate-ca-file=/run/servicedns-ca/trust-bundle.pem"
-            - "--template=default-template"
-            - "--template-atespace=ax-system"
+            - "--router-url=https://atenet-router.ate-system.svc.cluster.local:443"
+          envFrom:
+            - configMapRef:
+                name: ax-otel-config
           env:
             # libpq fills the password into --store from PGPASSWORD.
             - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: ax-postgres
+                  name: ax-postgres-app
                   key: password
-            - name: ATENET_ROUTER_ADDR
-              value: "https://atenet-router.ate-system.svc.cluster.local:443"
-            - name: AX_DEFAULT_TASK_IMAGE
-              value: "miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-task-runner@sha256:a7fa1dfd2d8da76e8a6b7eb305338479d3b5c00e1ca48056c9a1da69bf21dadd"
+            - name: AX_RUNNER_VOLUME_IMAGE
+              value: "miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-runner-volume@sha256:06fddbf143a445983ce0b8064ed7cb7c48cdf043cbc1be2d72a66538df91a279"
           ports:
             - containerPort: 8080
               name: http
+            - containerPort: 9090
+              name: metrics
           resources:
             requests:
               cpu: 100m
@@ -259,5 +212,38 @@ spec:
     - port: 8080
       targetPort: 8080
       name: http
+    - port: 9090
+      targetPort: 9090
+      name: metrics
   selector:
     app.kubernetes.io/name: ax-server
+---
+# ax-server's control plane (:8080) and metrics (:9090) do not authenticate
+# callers. In rc.3 ax-server pushes tasks to task runners through atenet-router;
+# there is no local :8081 runner listener to expose.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ax-server
+  namespace: ax-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ax-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 9090
+      from:
+        - namespaceSelector: {}
+          podSelector:
+            matchExpressions:
+              - key: ate.dev/worker-pool
+                operator: DoesNotExist
+              - key: app
+                operator: NotIn
+                values: ["atenet-egress"]

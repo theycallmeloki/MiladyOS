@@ -17,7 +17,7 @@ metadata:
   atespace: default
 spec:
   profile:
-    image: "miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-task-runner@sha256:a7fa1dfd2d8da76e8a6b7eb305338479d3b5c00e1ca48056c9a1da69bf21dadd"
+    image: "miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-task-runner@sha256:df34ff6475de9d7e7c79bd70fd86d2add35dda5fca4b8a3888cda4d3051311cc"
   env:
     - name: ENVIRONMENT
       value: "test"

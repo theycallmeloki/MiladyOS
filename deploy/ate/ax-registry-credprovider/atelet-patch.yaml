@@ -1,0 +1,55 @@
+# Strategic merge patch for the atelet DaemonSet after installing Substrate.
+# Requires:
+#   - Secret ate-system/kaniko-registry-pull (dockerconfigjson)
+#   - ConfigMap ate-system/ax-registry-credprovider
+#   - ax-images/ax-credprovider@sha256:e5944f2d40a0600ca7c19e929ba00eb7f41b9787ad108f465b6cfd48dbd27898
+spec:
+  template:
+    spec:
+      imagePullSecrets:
+        - name: kaniko-registry-pull
+      initContainers:
+        - name: registry-credprovider
+          image: miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-credprovider@sha256:e5944f2d40a0600ca7c19e929ba00eb7f41b9787ad108f465b6cfd48dbd27898
+          imagePullPolicy: IfNotPresent
+          command: ["/credprovider", "--install", "/credprov-bin/local-registry"]
+          volumeMounts:
+            - name: credprov-bin
+              mountPath: /credprov-bin
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 0
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: atelet
+          args:
+            - --grpc-server-cred-bundle=/run/podidentity.podcert.ate.dev/credential-bundle.pem
+            - --client-ca-certs=/run/podidentity.podcert.ate.dev/trust-bundle.pem
+            - --ateapi-ca-file=/run/servicedns.podcert.ate.dev/trust-bundle.pem
+            - --drain-delay=0s
+            - --drain-timeout=5m
+            - --objectstore-plugin-socket=/run/objectstore-plugin/node.sock
+            - --preview=
+            - --image-credential-provider-config=/etc/ax-registry-credprovider/config.yaml
+            - --image-credential-provider-bin-dir=/credprov-bin
+          volumeMounts:
+            - name: credprov-bin
+              mountPath: /credprov-bin
+              readOnly: true
+            - name: registry-pull
+              mountPath: /etc/registry-auth
+              readOnly: true
+            - name: credprovider-config
+              mountPath: /etc/ax-registry-credprovider
+              readOnly: true
+      volumes:
+        - name: credprov-bin
+          emptyDir: {}
+        - name: registry-pull
+          secret:
+            secretName: kaniko-registry-pull
+        - name: credprovider-config
+          configMap:
+            name: ax-registry-credprovider
