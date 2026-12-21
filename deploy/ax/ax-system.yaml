@@ -115,7 +115,7 @@ spec:
         - name: kaniko-registry-pull
       containers:
         - name: ax-server
-          image: miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-server@sha256:30f0a036fc15a20f3c6fb2483577b0f012c3c2b149857d58e217ccac573ef9ba
+          image: miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-server@sha256:2beeb0377c130cafcb5a41db7c4e5ddb4d4a5831424b09cb5f2b0ec7e2e5be40
           imagePullPolicy: IfNotPresent
           args:
             - "--addr=:8080"
