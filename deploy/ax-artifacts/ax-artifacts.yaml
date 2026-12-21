@@ -1,0 +1,154 @@
+# Artifact holder / filebrowser for OMP + Beads AX task runs.
+#
+# The custom AX rc.3 runner uploads /workspace/.ax/change.bundle and
+# manifest.json here through the AX Gateway using a write-only bearer token.
+# Humans and host promotion tooling browse/download with the viewer Basic
+# credentials. The credentials live in the manually managed Secret
+# ax-system/ax-artifacts-auth (labelled ax.io/credential=true); this manifest
+# references it but never carries secret values.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ax-artifacts-data
+  namespace: ax-system
+  labels:
+    app.kubernetes.io/name: ax-artifacts
+    app.kubernetes.io/part-of: ax
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn-standard
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ax-artifacts
+  namespace: ax-system
+  labels:
+    app.kubernetes.io/name: ax-artifacts
+    app.kubernetes.io/part-of: ax
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ax-artifacts
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ax-artifacts
+    spec:
+      imagePullSecrets:
+        - name: kaniko-registry-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ax-artifacts
+          image: miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-artifacts:v0.1.0@sha256:174d0d0b00fe83c179280be296ee4121e36780d799b71d129676d8d6faf21f94
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+          env:
+            - name: AX_ARTIFACTS_DATA_DIR
+              value: /data
+            - name: AX_ARTIFACTS_UPLOAD_TOKEN_FILE
+              value: /run/secrets/ax-artifacts/upload-token
+            - name: AX_ARTIFACTS_VIEW_PASSWORD_FILE
+              value: /run/secrets/ax-artifacts/view-password
+            - name: AX_ARTIFACTS_MAX_BYTES
+              value: "33554432"
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: secrets
+              mountPath: /run/secrets/ax-artifacts
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ax-artifacts-data
+        - name: secrets
+          secret:
+            secretName: ax-artifacts-auth
+            defaultMode: 0440
+            items:
+              - key: upload-token
+                path: upload-token
+              - key: view-password
+                path: view-password
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ax-artifacts
+  namespace: ax-system
+  labels:
+    app.kubernetes.io/name: ax-artifacts
+    app.kubernetes.io/part-of: ax
+spec:
+  ports:
+    - port: 80
+      targetPort: 8080
+      name: http
+  selector:
+    app.kubernetes.io/name: ax-artifacts
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ax-artifacts
+  namespace: ax-system
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: "40m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: ax-artifacts.transparentlyrotatableproxy.site
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ax-artifacts
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - ax-artifacts.transparentlyrotatableproxy.site
+      secretName: ax-artifacts-transparentlyrotatableproxy-site-tls
