@@ -137,6 +137,12 @@ grafana:
 ## Prometheus configuration
 prometheus:
   prometheusSpec:
+    # Temporary recovery pin: the Prometheus Longhorn volume has its live
+    # replica on talos-5oi-fsg while the of4 replica is failed. Keep the
+    # single Prometheus pod on the replica node until Longhorn has rebuilt a
+    # second healthy replica; remove this pin afterwards.
+    nodeSelector:
+      kubernetes.io/hostname: talos-5oi-fsg
     affinity:
       podAntiAffinity:
         preferredDuringSchedulingIgnoredDuringExecution:
