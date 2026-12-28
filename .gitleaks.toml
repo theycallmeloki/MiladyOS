@@ -19,7 +19,7 @@ tags = ["key", "nebula"]
 [[allowlists]]
 description = "SealedSecret ciphertext is encrypted; it is deployment state, not plaintext key material."
 paths = [
-  '''deploy/.*-sealed\.ya?ml''',
+  '''deploy/.*-sealed\.(ya?ml|json)''',
   '''deploy/vault-config/vault-keys-sealed\.yaml''',
 ]
 
