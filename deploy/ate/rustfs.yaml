@@ -24,6 +24,9 @@ spec:
       targetPort: 9001
   type: ClusterIP
 ---
+# RustFS credentials are read from the operator-managed Secret
+# rustfs-credentials (keys: access-key, secret-key). No literal credentials
+# are committed to this public manifest.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -91,9 +94,15 @@ spec:
         - name: RUSTFS_VOLUMES
           value: "/data"
         - name: RUSTFS_ACCESS_KEY
-          value: "rustfsadmin"
+          valueFrom:
+            secretKeyRef:
+              name: rustfs-credentials
+              key: access-key
         - name: RUSTFS_SECRET_KEY
-          value: "rustfsadmin"
+          valueFrom:
+            secretKeyRef:
+              name: rustfs-credentials
+              key: secret-key
         volumeMounts:
         - name: data
           mountPath: /data
@@ -123,9 +132,15 @@ spec:
         image: amazon/aws-cli:2.17.0@sha256:643507c10ada7964ca6157b3d799f030b90577643da9955d319a77399ed80d73
         env:
         - name: AWS_ACCESS_KEY_ID
-          value: rustfsadmin
+          valueFrom:
+            secretKeyRef:
+              name: rustfs-credentials
+              key: access-key
         - name: AWS_SECRET_ACCESS_KEY
-          value: rustfsadmin
+          valueFrom:
+            secretKeyRef:
+              name: rustfs-credentials
+              key: secret-key
         - name: AWS_REGION
           value: us-east-1
         - name: AWS_ENDPOINT_URL

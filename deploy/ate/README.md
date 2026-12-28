@@ -122,7 +122,7 @@ Kaniko pushes to the authenticated [build registry](../kaniko/README.md).
 Use the reader login for verification and pin the digest returned by the build.
 
 ```bash
-docker pull "miladyosregistry.transparentlyrotatableproxy.site/ax-images/ax-server:$TAG"
+docker pull "${REGISTRY:-registry.example}/ax-images/ax-server:$TAG"
 ```
 
 Current digests (all built from ax `v0.4.0-rc.1`):

@@ -97,6 +97,12 @@ scan_blocking() {
 
 scan_blocking "private key block" \
   '-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----'
+scan_blocking "private operator domain or registry" \
+  'transparentlyrotatableproxy\.site|miladyosregistry'
+scan_blocking "Clive-private repository reference" \
+  '(^|[^A-Za-z0-9_-])(pemqual|Clivetech|clivetech|self-hosted-k8s-private)([^A-Za-z0-9_-]|$)'
+scan_blocking "plaintext RustFS credential literal" \
+  'rustfsadmin'
 
 # ---------------------------------------------------------------------------
 # 2b. The residual ledger must stay an accountable debt list.
@@ -151,7 +157,7 @@ fi
 #    secrets, but they are private-deployment-shaped and should be reviewed
 #    whenever they are added. Existing reference manifests are allowed.
 # ---------------------------------------------------------------------------
-private_pattern='(^|[^0-9A-Za-z._=-])(192\.168\.[0-9]{1,3}\.[0-9]{1,3}|10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]{1,3}\.[0-9]{1,3})([^0-9A-Za-z._=-]|$)'
+private_pattern='(^|[^0-9A-Za-z._=-])(192\.168\.[0-9]{1,3}\.[0-9]{1,3}|10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]{1,3}\.[0-9]{1,3}|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3})([^0-9A-Za-z._=-]|$)'
 addr_hits=$(git grep -InE -- "$private_pattern" -- . "${excluded[@]}" \
   ':(exclude)AutoDidact/vendor/**' 2>/dev/null || true)
 if [ -n "$addr_hits" ]; then

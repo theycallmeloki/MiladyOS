@@ -12,7 +12,7 @@ images, granting the global AX access policy, and giving atelet
 private-registry pull credentials. The control plane is now rc.3 with a custom
 runner-volume image that uploads task artifacts in `OnCommandExit` to the
 authenticated `ax-artifacts` holder. OMP + Beads runs are scheduled from the
-pemqual repository; production promotion and human review remain outside this
+private deployment repository; production promotion and human review remain outside this
 runbook.
 
 Pinned components:
@@ -98,7 +98,7 @@ kubectl get ns ate-system ax-system \
 Use the [Kaniko reader login](../kaniko/README.md) before checking images. The server pod references the namespace-local pull secret.
 
 ```bash
-REG=miladyosregistry.transparentlyrotatableproxy.site
+REG="${KANIKO_REGISTRY:-registry.example}"
 check() {
   img=$1; digest=$2
   got=$(docker pull "$REG/ax-images/$img@$digest" | awk '/^Digest:/ {print $2}')
@@ -113,7 +113,7 @@ Each line must print the same digest twice. A 404 or a different digest means
 the pinned image is not in the registry; do not apply manifests that reference
 it.
 
-An ingress/TLS failure on `miladyosregistry…` is a registry-reachability
+An ingress/TLS failure on the private registry is a registry-reachability
 problem, not an image problem. After applying, confirm nodes actually pulled
 the digests:
 
@@ -236,7 +236,7 @@ Log lines to expect/act on:
 The artifact holder is ArgoCD-managed from `deploy/ax-artifacts/` via
 `deploy/argocd-apps/apps/ax-artifacts.yaml`. It stores uploaded runs on the
 `ax-artifacts-data` PVC (`longhorn-standard`, 1Gi) and is exposed at
-`https://ax-artifacts.transparentlyrotatableproxy.site`. Credentials are
+`https://ax-artifacts.<your-domain>`. Credentials are
 manually managed in `ax-system/ax-artifacts-auth` (labels
 `ax.io/credential=true`), with keys `upload-token` (write-only Bearer token
 used by the Gateway) and `view-password` (viewer Basic auth for the browser,
@@ -245,7 +245,7 @@ JSON list, downloads, and delete). Never commit or print either value.
 ```bash
 kubectl -n ax-system get deploy,pvc,ingress ax-artifacts
 kubectl -n ax-system get secret ax-artifacts-auth --show-labels
-curl -fsS https://ax-artifacts.transparentlyrotatableproxy.site/healthz
+curl -fsS "https://ax-artifacts.<your-domain>/healthz"
 kubectl -n argocd get application ax-artifacts
 ```
 
@@ -298,7 +298,7 @@ The OMP + Beads Task writes `/workspace/.ax/change.bundle` and
 `manifest.json` and the custom runner uploads them, followed by `status.json`,
 to the artifact holder in `OnCommandExit`. Host tooling polls
 `status.json`/`manifest.json` for completion and promotes the verified bundle
-with `pemqual/scripts/ax_promote.py`. The actor log is still available through
+with the deployment's promotion script. The actor log is still available through
 `kubectl ate logs actor <actor> -a default --source=containers`. The historical
 rc.1 `status.outcome.output`/64 KiB behavior described in older notes no longer
 applies to the rc.3 lane.
@@ -395,9 +395,9 @@ runbook's evidence is the only acceptance signal.
 - Created `ax-system/ax-artifacts-auth` with `ax.io/credential=true`; the
   Gateway rule injects `Bearer ` + `upload-token` only for the artifact host.
 - Verified the rc.3 Task-stays-Running semantics: completion is signalled by
-  `status.json`; synthetic run `pemqual-ax-artifact-2` uploaded bundle,
+  `status.json`; a synthetic artifact run uploaded bundle,
   manifest, and status, the scheduler reported `TASK_STATE_COMPLETED`, and
-  `ax_promote.py` applied commit `355c4e62…` and passed 48 host tests.
+  the promotion script applied commit `355c4e62…` and passed 48 host tests.
 
 Resolved by the 2026-12-21 rc.3 upgrade:
 
@@ -405,12 +405,12 @@ Resolved by the 2026-12-21 rc.3 upgrade:
   Go 1.26.5, bd 1.3.4, the dispatcher and bundled evidence fallback) and the
   custom rc.3 runner volume (`ax-runner-volume:v0.4.0-rc3-omp`) with
   `OnCommandExit` artifact upload.
-- Gateway `pemqual-issue-egress` allows LiteLLM, GitHub, Go module hosts, and
-  `ax-artifacts.transparentlyrotatableproxy.site` with credential injection
+- The deployment egress gateway allows the private model endpoint, GitHub, Go
+  module hosts, and `ax-artifacts.<your-domain>` with credential injection
   from labelled `ax-system` Secrets.
 - Deployed the authenticated `ax-artifacts` holder (PVC, Service, Ingress,
-  TLS, ArgoCD app) and verified a synthetic pemqual run: bundle + manifest +
-  status uploaded, host scheduler completed, and `scripts/ax_promote.py`
+  TLS, ArgoCD app) and verified a synthetic artifact run: bundle + manifest +
+  status uploaded, host scheduler completed, and the promotion script
   applied and revalidated the commit in a fresh worktree.
 - Remaining outside this runbook: human review/merge of promoted Beads,
   production rollout criteria, and approval for confidential Bead payloads.

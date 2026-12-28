@@ -29,7 +29,7 @@ sandman job list kaniko-builder       # follow
 Each top-level entry under `builds@master` is one build request
 (`glob: "/*"`). A datum directory contains:
 
-- `spec.json` — `{"destination": "miladyosregistry.../<image>:<tag>"}` (also
+- `spec.json` — `{"destination": "registry.example/<image>:<tag>"}` (also
   honors `timeoutSeconds` via the transform env `KANIKO_TIMEOUT`)
 - `Dockerfile` at the datum root
 - build context files (a `.dockerignore` is respected)
@@ -41,7 +41,7 @@ registry-skip guard makes re-seeding idempotent (same tag exists → no-op).
 
 - Secret `kubeconfig` (key `KUBECONFIG_CONTENT`) holds a cluster kubeconfig
   — bound via `transform.secrets` → env.
-- Transform image `miladyosregistry.../kaniko-builder:<tag>` (Dockerfile in
+- Transform image `registry.example/kaniko-builder:<tag>` (Dockerfile in
   this dir; based on the kaniko-submit tool image).
 
 ## Gotchas (v0.2.43, sandman + kaniko fabric)

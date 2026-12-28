@@ -26,7 +26,7 @@ import json
 import sys
 import urllib.request
 
-DEFAULT_ADDR = "192.168.1.15:4242"
+DEFAULT_ADDR = "127.0.0.1:4242"
 
 
 def get(base: str, path: str, timeout: int = 15):

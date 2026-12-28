@@ -60,3 +60,6 @@ woodpecker/build-bus.yml  # owner: build platform operator | reason: live build 
 woodpecker/kaniko-build.yml  # owner: build platform operator | reason: live pipeline image reference | exit: pipeline variable
 woodpecker/scratch-build.yml  # owner: build platform operator | reason: live pipeline registry fallback | exit: pipeline variable
 woodpecker/service.py  # owner: build platform operator | reason: live pipeline generator registry default | exit: require REGISTRY
+deploy/ate/ax-registry-credprovider/atelet-patch.yaml  # owner: AX platform operator | reason: live private registry image pin | exit: private values overlay
+deploy/ate/ax-registry-credprovider/configmap.yaml  # owner: AX platform operator | reason: live private registry match image | exit: private values overlay
+deploy/ax-artifacts/ax-artifacts.yaml  # owner: AX platform operator | reason: live private registry image pin and artifact ingress hostname | exit: private values overlay

@@ -3,8 +3,8 @@
 Substrate `atelet` pulls task images with Substrate's own OCI cache. It does not
 use the kubelet's containerd pull path, and the bare-cluster patch removes the
 GKE credential-provider flags because Talos has no GKE paths. That makes task
-pulls anonymous, which fails with `401 Unauthorized` for images in
-`miladyosregistry.transparentlyrotatableproxy.site`.
+pulls anonymous, which fails with `401 Unauthorized` for images in your
+private registry.
 
 This directory supplies a small static kubelet-style credential provider and the
 atelet patch that installs it. `atelet` supports
@@ -20,7 +20,7 @@ returns Basic credentials for the matching registry.
    python3 deploy/kaniko/kaniko-submit.py \
      --context deploy/ate/ax-registry-credprovider \
      --image ax-images/ax-credprovider --tag v1 \
-     --registry miladyosregistry.transparentlyrotatableproxy.site \
+     --registry "${KANIKO_REGISTRY:-registry.example}" \
      --namespace sandman --name kb-ax-credprovider-v1 \
      --no-skip-if-exists
    ```

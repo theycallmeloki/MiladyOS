@@ -428,7 +428,7 @@ Internal paths, tools, units, and hostnames use **`milady`**: `/etc/milady/`,
 `milady-iso-builder`, kernel cmdline `milady.role=`.
 
 **`miladyos`** is reserved for the published product surface:
-`ogmiladyloki/miladyos` image, `miladyosregistry.*` domain, ISO/release
+`ogmiladyloki/miladyos` image, the configured registry domain, ISO/release
 artifact prefix `miladyos-<version>`, the 5-octet version scheme, and
 `MILADYOS_*` env vars.
 
@@ -456,7 +456,7 @@ That makes the collision real, and it resolves cleanly — four distinct
 | host companion CLI | `/usr/local/bin/milady` | the operator's (and agent's) host command |
 | appliance plumbing | `/usr/local/sbin/milady-*` | firstboot/systemd helpers — internal, not a user command |
 | OS account | user `milady` (uid 1000) | owns her state on the host |
-| product surface | `miladyos` (`ogmiladyloki/miladyos`, `miladyosregistry.*`, ISO prefix, `MILADYOS_*`) | published artifacts |
+| product surface | `miladyos` (`ogmiladyloki/miladyos`, configured registry domain, ISO prefix, `MILADYOS_*`) | published artifacts |
 
 The CLI and the plumbing differ by name (`milady` vs `milady-*`); a username is
 not a PATH entry; and `miladyos` never names a host object. **Ruling:** keep

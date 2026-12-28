@@ -1,8 +1,8 @@
 # Build registry and Kaniko clients
 
-Use `miladyosregistry.transparentlyrotatableproxy.site` over HTTPS. The registry
-Service is internal. The previous plaintext MetalLB endpoint has been retired.
-Other registries use separate credentials.
+Use your configured registry host (for example `registry.example`) over HTTPS.
+The registry Service is internal. The previous plaintext MetalLB endpoint has
+been retired. Other registries use separate credentials.
 
 ## Access
 
@@ -23,7 +23,7 @@ for that purpose. To populate a local Docker login without printing the
 password, run the following from an authorized workstation.
 
 ```bash
-REG=miladyosregistry.transparentlyrotatableproxy.site
+REG="${KANIKO_REGISTRY:-registry.example}"
 kubectl -n sandman get secret kaniko-registry-pull \
   -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d |
   jq -er --arg reg "$REG" '.auths[$reg].password' |

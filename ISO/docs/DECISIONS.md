@@ -223,7 +223,7 @@ only `JobTimeoutSec` bounds the job (measured on this host: 90.2 s → 10.0 s wi
 
 ## Registry-as-cache, and ISO builds as a sandman job (VERIFIED)
 
-The registry (`miladyosregistry.*`) doubles as the cache and the artifact
+The registry (operator-configured hostname) doubles as the cache and the artifact
 tracker: the registry-skip guard keys on an immutable version, so a rebuild with
 an already-published version is a no-op. The builder image itself is a Kaniko
 artifact.
@@ -266,7 +266,7 @@ the desktop session (swaybar) and CI logs are therefore comparable across nodes.
 Kept as ruled in `PLAN.md`: `milady` (host companion CLI, `/usr/local/bin`),
 `milady-*` (internal plumbing in `/usr/local/sbin` and unit names), user
 `milady`, and `miladyos` for the product surface only
-(`ogmiladyloki/miladyos`, `miladyosregistry.*`, `miladyos-<version>.iso`,
+(`ogmiladyloki/miladyos`, configured registry domain, `miladyos-<version>.iso`,
 `MILADYOS_*`). Version is `MAJOR.MINOR.PATCH.BUILD.COMMIT` from
 `version.json` + `git rev-list --count HEAD` via `ISO/version.sh`.
 

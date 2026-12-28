@@ -59,7 +59,7 @@ def registry_open(req, namespace):
     """Read metadata with the scoped pull secret when available."""
     host = req.host
     # Never send registry credentials to another host on a redirect.
-    if host == "miladyosregistry.transparentlyrotatableproxy.site":
+    if host == REGISTRY:
         result = kubectl(["-n", namespace, "get", "secret", "kaniko-registry-pull",
                           "-o", "json"], check=False)
         if result.returncode == 0:
