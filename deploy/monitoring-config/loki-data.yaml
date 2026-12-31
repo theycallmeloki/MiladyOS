@@ -6,6 +6,7 @@ metadata:
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: longhorn-standard
+  volumeName: pvc-1fc9f250-4d0c-459e-b713-b572f08c288c
   resources:
     requests:
       storage: 80Gi
