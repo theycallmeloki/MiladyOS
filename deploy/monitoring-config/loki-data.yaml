@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: loki-data-v2
+  name: loki-data
   namespace: monitoring
 spec:
   accessModes: [ReadWriteOnce]
