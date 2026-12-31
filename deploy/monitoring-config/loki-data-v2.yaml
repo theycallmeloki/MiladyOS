@@ -8,4 +8,4 @@ spec:
   storageClassName: longhorn-standard
   resources:
     requests:
-      storage: 20Gi
+      storage: 80Gi
