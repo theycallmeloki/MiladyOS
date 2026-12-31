@@ -9,7 +9,7 @@ memberlist:
     publishNotReadyAddresses: true
 
 singleBinary:
-  replicas: 1
+  replicas: 0
   persistence:
     # Use a separate claim so recreating the StatefulSet preserves both stores.
     enabled: false
