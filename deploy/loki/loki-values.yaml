@@ -1,6 +1,13 @@
 # Loki Values - SingleBinary mode for MiladyOS
 deploymentMode: SingleBinary
 
+# Allow the memberlist headless service to resolve the single Loki pod
+# before its readiness probe passes; otherwise startup deadlocks on the
+# memberlist DNS lookup after a restart/reboot.
+memberlist:
+  service:
+    publishNotReadyAddresses: true
+
 singleBinary:
   replicas: 1
   persistence:
